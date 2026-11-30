@@ -66,6 +66,19 @@
    "descricao": "Dois Malbecs em um: o vinhedo Angélica traz ameixa madura e maciez; o La Pirámide, frutas negras com pimenta-do-reino e cravo. Final longo e aveludado."
   },
   {
+   "id": "gran-cordero-malbec",
+   "nome": "Gran Cordero con Piel de Lobo Malbec",
+   "vinicola": "Mosquita Muerta",
+   "uva": "Malbec",
+   "tipo": "Tinto",
+   "preco": 89.9,
+   "caixa": 6,
+   "foto": "img/gran-cordero-malbec.png",
+   "ativo": true,
+   "disponivel": true,
+   "descricao": "Malbec de colheita antecipada, 4 a 6 meses em tanques de concreto."
+  },
+  {
    "id": "angelica-malbec",
    "nome": "Angélica Zapata Malbec Alta",
    "vinicola": "Catena Zapata",
@@ -103,6 +116,19 @@
    "ativo": true,
    "disponivel": true,
    "descricao": "Malbec com 6 meses em carvalho."
+  },
+  {
+   "id": "chandon-delice",
+   "nome": "Chandon Délice",
+   "vinicola": "Chandon",
+   "uva": "Espumante Demi Sec",
+   "tipo": "Espumante",
+   "preco": 129.9,
+   "caixa": 6,
+   "foto": "img/chandon-delice.png",
+   "ativo": true,
+   "disponivel": true,
+   "descricao": "Espumante demi-sec da Chandon, feito para beber até com gelo."
   },
   {
    "id": "rutini",
