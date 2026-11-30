@@ -3,7 +3,7 @@ const LOJA = {
   whatsapp: "5518998154368",            // DDI + DDD + número, só dígitos
   instagram: "https://www.instagram.com/malbevinhos01/",
   cidade: "Entregas combinadas pelo WhatsApp",
-  destaque: "el-enemigo-bonarda",       // id do vinho em destaque no topo; vazio = primeiro disponível
+  destaque: "",                         // id fixo do vinho em destaque; normalmente vazio: o gestão manda `destaque: true` no produtos.json
   aviso: "Faça suas compras para as festas de fim de ano. Peça pelo WhatsApp.",   // faixa no topo do site; vazio = sem faixa
   pagamento: "https://malbe-site.vercel.app/api/checkout",   // URL da função de pagamento na Vercel; vazio = sem botão "Pagar online"
   frete: "https://malbe-site.vercel.app/api/frete",           // URL da função de frete (Melhor Envio); vazio = sem cálculo de frete
@@ -75,10 +75,10 @@ function desenharFiltros(){
   }).join("");
 }
 
-/* vinho em destaque no topo: o da configuração ou o primeiro disponível com foto */
+/* vinho em destaque no topo: o marcado no gestão (destaque no produtos.json), senão a configuração, senão o primeiro disponível com foto */
 function desenharDestaque(){
   const tem = v => v.disponivel !== false;
-  const v = VINHOS.find(x => x.id === LOJA.destaque && tem(x)) || VINHOS.find(x => tem(x) && x.foto) || VINHOS.find(tem);
+  const v = VINHOS.find(x => x.destaque && tem(x)) || VINHOS.find(x => x.id === LOJA.destaque && tem(x)) || VINHOS.find(x => tem(x) && x.foto) || VINHOS.find(tem);
   if(!v){ $("#destaque").hidden = true; return; }
   const qtd = carrinho[v.id] || 0;
   $("#destaque").hidden = false;
