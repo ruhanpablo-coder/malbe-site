@@ -36,7 +36,7 @@
    "caixa": 6,
    "foto": "img/cosecha-tardia-tinto.png",
    "ativo": true,
-   "disponivel": false,
+   "disponivel": true,
    "descricao": "Tinto doce de Merlot, em garrafa de 750 ml."
   },
   {
@@ -101,7 +101,7 @@
    "caixa": 6,
    "foto": "img/cordero-malbec.png",
    "ativo": true,
-   "disponivel": false,
+   "disponivel": true,
    "descricao": "Malbec com 6 meses em carvalho."
   },
   {
