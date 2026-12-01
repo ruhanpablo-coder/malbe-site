@@ -128,7 +128,8 @@
    "foto": "img/chandon-delice.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Espumante demi-sec da Chandon, feito para beber até com gelo."
+   "descricao": "Espumante demi-sec da Chandon, feito para beber até com gelo.",
+   "destaque": true
   },
   {
    "id": "rutini",
