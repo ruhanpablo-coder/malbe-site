@@ -324,7 +324,7 @@ function limpar(v){
   const caixa = Number.isInteger(v.caixa) && v.caixa > 0 && v.caixa <= 24 ? v.caixa : 6;
   const foto = /^(img\/[\w.-]+|https:\/\/cdn\.mistral\.com\.br\/[\w./-]+)$/.test(txt(v.foto)) ? v.foto : "";
   return { id: txt(v.id), nome: txt(v.nome), vinicola: txt(v.vinicola), uva: txt(v.uva), tipo: txt(v.tipo) || "Vinho",
-           descricao: txt(v.descricao), preco, caixa, foto, disponivel: v.disponivel !== false };
+           descricao: txt(v.descricao), preco, caixa, foto, disponivel: v.disponivel !== false, destaque: v.destaque === true };
 }
 
 /* carrega os vinhos ativos de produtos.json; no-cache revalida (304) em vez de baixar de novo toda vez */
