@@ -141,7 +141,7 @@
    "caixa": 6,
    "foto": "img/rutini.jpg",
    "ativo": true,
-   "disponivel": true,
+   "disponivel": false,
    "descricao": "Meio a meio de Cabernet Sauvignon e Malbec do Vale de Uco, com 12 meses em carvalho francês. Ameixa e cereja do Malbec, pimenta e azeitona preta do Cabernet e um leve defumado."
   },
   {
