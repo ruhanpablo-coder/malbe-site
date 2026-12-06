@@ -47,15 +47,20 @@ if(new URLSearchParams(location.search).get("transaction_nsu")){
 }
 
 /* textos e links */
+/* a faixa inteira abre o WhatsApp: quem clica no convite já cai na conversa */
 if(LOJA.aviso){
-  $("#aviso").textContent = LOJA.aviso;
+  const a = document.createElement("a");
+  a.id = "wa-aviso";
+  a.target = "_blank"; a.rel = "noopener";
+  a.textContent = LOJA.aviso;
+  $("#aviso").append(a);
 }else{
   $("#aviso").hidden = true;
 }
 $("#rodape-cidade").textContent = LOJA.cidade;
 $("#ano").textContent = new Date().getFullYear();
 const ola = "Olá, Malbê! Vim pelo site e queria saber sobre os vinhos.";
-["#wa-topo","#wa-rodape","#wa-redes","#wa-flutuante"].forEach(s => $(s).href = waLink(ola));
+["#wa-topo","#wa-rodape","#wa-redes","#wa-flutuante","#wa-aviso"].forEach(s => { const el = $(s); if(el) el.href = waLink(ola); });
 $("#ig-rodape").href = $("#ig-redes").href = LOJA.instagram;
 $("#vantagens").innerHTML = LOJA.vantagens.map(([t,d,i]) =>
   `<div class="vantagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">${ICONES[i]}</svg><div><strong>${t}</strong>${d ? `<span>${d}</span>` : ""}</div></div>`).join("");
