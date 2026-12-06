@@ -1,0 +1,131 @@
+// Função de acessos: classificação de origem, resumo do user-agent, filtro de
+// bot e o handler que grava a linha anônima no Supabase (sem IP, com cidade
+// decodificada dos headers da Vercel).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { classificarOrigem, resumirUserAgent, ehBot, montarLinha, handler } = require('../api/acesso.js');
+
+const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const UA_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+test('classificarOrigem reconhece instagram, google, whatsapp, direto e outro', () => {
+  assert.equal(classificarOrigem('https://l.instagram.com/?u=x'), 'instagram');
+  assert.equal(classificarOrigem('https://www.google.com/'), 'google');
+  assert.equal(classificarOrigem('https://api.whatsapp.com/'), 'whatsapp');
+  assert.equal(classificarOrigem(''), 'direto');
+  assert.equal(classificarOrigem(undefined), 'direto');
+  assert.equal(classificarOrigem('https://outro.site/pagina'), 'outro');
+});
+
+test('resumirUserAgent separa celular de computador e nomeia o navegador', () => {
+  assert.deepEqual(resumirUserAgent(UA_IPHONE), { dispositivo: 'celular', navegador: 'Safari' });
+  assert.deepEqual(resumirUserAgent(UA_MAC), { dispositivo: 'computador', navegador: 'Chrome' });
+  assert.deepEqual(resumirUserAgent(''), { dispositivo: 'computador', navegador: null });
+});
+
+test('ehBot pega crawler e deixa navegador passar', () => {
+  assert.equal(ehBot('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'), true);
+  assert.equal(ehBot(UA_MAC), false);
+});
+
+function reqFalso({ corpo, headers = {}, metodo = 'POST' } = {}) {
+  return {
+    method: metodo,
+    headers: {
+      origin: 'https://www.malbevinhos.com.br',
+      'content-type': 'application/json',
+      'user-agent': UA_MAC,
+      'x-forwarded-for': '200.100.50.25, 10.0.0.1',
+      'x-vercel-ip-city': 'S%C3%A3o%20Paulo',
+      'x-vercel-ip-country-region': 'SP',
+      'x-vercel-ip-country': 'BR',
+      ...headers,
+    },
+    body: corpo,
+  };
+}
+
+function resFalso() {
+  const r = { codigo: null, corpo: null, cabecalhos: {} };
+  r.setHeader = (k, v) => { r.cabecalhos[k] = v; };
+  r.status = c => { r.codigo = c; return r; };
+  r.json = c => { r.corpo = c; return r; };
+  r.end = () => r;
+  return r;
+}
+
+const ENV = { SUPABASE_URL: 'https://exemplo.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'chave', ACESSO_SALT: 'sal' };
+
+function fetchFalso(t) {
+  const chamadas = [];
+  t.mock.method(globalThis, 'fetch', async (url, opcoes) => {
+    chamadas.push({ url: String(url), opcoes });
+    return { ok: true, status: 201, json: async () => null };
+  });
+  return chamadas;
+}
+
+test('montarLinha decodifica a cidade e não guarda IP', () => {
+  const linha = montarLinha(reqFalso({ corpo: { tipo: 'pageview', sessao: '00000000-0000-0000-0000-000000000001', referrer: 'https://www.google.com/' } }), ENV);
+  assert.equal(linha.cidade, 'São Paulo');
+  assert.equal(linha.uf, 'SP');
+  assert.equal(linha.pais, 'BR');
+  assert.equal(linha.origem, 'google');
+  assert.equal(linha.dispositivo, 'computador');
+  assert.ok(!JSON.stringify(linha).includes('200.100.50.25'), 'IP vazou para a linha');
+});
+
+test('visitante é estável no mesmo dia e muda com o dia', () => {
+  const req = reqFalso({ corpo: { tipo: 'pageview' } });
+  const a = montarLinha(req, ENV, new Date('2026-12-06T15:00:00Z'));
+  const b = montarLinha(req, ENV, new Date('2026-12-06T18:00:00Z'));
+  const c = montarLinha(req, ENV, new Date('2026-12-07T15:00:00Z'));
+  assert.equal(a.visitante, b.visitante);
+  assert.notEqual(a.visitante, c.visitante);
+});
+
+test('POST válido grava no Supabase e responde 204', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'carrinho', sessao: '00000000-0000-0000-0000-000000000001', vinho_id: 'alamos-malbec' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.ok(chamadas[0].url.endsWith('/rest/v1/acessos_site'));
+  const corpo = JSON.parse(chamadas[0].opcoes.body);
+  assert.equal(corpo.tipo, 'carrinho');
+  assert.equal(corpo.vinho_id, 'alamos-malbec');
+  assert.equal(corpo.cidade, 'São Paulo');
+});
+
+test('OPTIONS responde e não grava', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ metodo: 'OPTIONS' }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(chamadas.length, 0);
+});
+
+test('bot não grava e recebe 204', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'pageview' }, headers: { 'user-agent': 'Googlebot/2.1' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(chamadas.length, 0);
+});
+
+test('tipo inválido ou corpo sem tipo respondem 400 sem gravar', async t => {
+  const chamadas = fetchFalso(t);
+  for (const corpo of [{ tipo: 'hack' }, {}, 'não-json']) {
+    const res = resFalso();
+    await handler(reqFalso({ corpo }), res, ENV);
+    assert.equal(res.codigo, 400, `corpo ${JSON.stringify(corpo)} não deu 400`);
+  }
+  assert.equal(chamadas.length, 0);
+});
+
+test('corpo acima de 1 KB responde 413 sem gravar', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'pageview', referrer: 'x'.repeat(2000) } }), res, ENV);
+  assert.equal(res.codigo, 413);
+  assert.equal(chamadas.length, 0);
+});

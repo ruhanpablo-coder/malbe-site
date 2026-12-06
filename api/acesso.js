@@ -1,0 +1,121 @@
+/* Coleta anônima de acessos do site. O beacon de js/site.js faz POST aqui;
+   a linha vai para acessos_site no Supabase com a service role. O IP nunca é
+   gravado: vira o hash diário `visitante` (IP+UA+dia+ACESSO_SALT). Bots e
+   excesso de eventos respondem 204 sem gravar — beacon não lê resposta.
+   Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ACESSO_SALT. */
+const crypto = require("node:crypto");
+const { aplicarCors } = require("./_lib.js");
+
+const TIPOS = new Set(["pageview", "carrinho"]);
+const LIMITE_CORPO = 1024;
+const LIMITE_HORA = 60;
+
+const BOT = /bot|crawler|spider|crawling|preview|fetch|scan|curl|wget|httpclient|headless/i;
+function ehBot(ua) {
+  return BOT.test(String(ua || ""));
+}
+
+const ORIGENS = [
+  [/instagram/i, "instagram"],
+  [/google/i, "google"],
+  [/whatsapp|wa\.me/i, "whatsapp"],
+  [/facebook|fb\.me/i, "instagram"],
+];
+function classificarOrigem(referrer) {
+  const r = String(referrer || "").trim();
+  if (!r) return "direto";
+  for (const [padrao, nome] of ORIGENS) if (padrao.test(r)) return nome;
+  return "outro";
+}
+
+const NAVEGADORES = [
+  [/edg\//i, "Edge"],
+  [/opr\//i, "Opera"],
+  [/samsungbrowser/i, "Samsung Internet"],
+  [/firefox\//i, "Firefox"],
+  [/chrome\//i, "Chrome"],
+  [/safari\//i, "Safari"],
+];
+function resumirUserAgent(ua) {
+  const texto = String(ua || "");
+  const dispositivo = /mobile|iphone|android|ipad/i.test(texto) ? "celular" : "computador";
+  for (const [padrao, nome] of NAVEGADORES) if (padrao.test(texto)) return { dispositivo, navegador: nome };
+  return { dispositivo, navegador: null };
+}
+
+/* dia em Brasília, para o hash girar junto com o "hoje" das telas */
+function diaBrasil(agora) {
+  return agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+}
+
+function decodificar(valor) {
+  try { return valor ? decodeURIComponent(valor) : null; } catch (e) { return valor || null; }
+}
+
+function montarLinha(req, env, agora = new Date()) {
+  const h = req.headers || {};
+  const corpo = req.body && typeof req.body === "object" ? req.body : {};
+  const ua = h["user-agent"] || "";
+  const ip = String(h["x-forwarded-for"] || "").split(",")[0].trim();
+  const visitante = crypto.createHash("sha256")
+    .update(`${ip}|${ua}|${diaBrasil(agora)}|${env.ACESSO_SALT || ""}`)
+    .digest("hex").slice(0, 32);
+  const { dispositivo, navegador } = resumirUserAgent(ua);
+  return {
+    sessao: corpo.sessao || null,
+    visitante,
+    tipo: corpo.tipo,
+    vinho_id: corpo.tipo === "carrinho" ? String(corpo.vinho_id || "") || null : null,
+    referrer: String(corpo.referrer || "").slice(0, 300) || null,
+    origem: classificarOrigem(corpo.referrer),
+    dispositivo,
+    navegador,
+    cidade: decodificar(h["x-vercel-ip-city"]),
+    uf: decodificar(h["x-vercel-ip-country-region"]),
+    pais: h["x-vercel-ip-country"] || null,
+  };
+}
+
+/* contagem por visitante na hora corrente; memória da instância basta */
+let janela = "";
+let contagens = new Map();
+function estourouLimite(visitante, agora) {
+  const chave = agora.toISOString().slice(0, 13);
+  if (chave !== janela) { janela = chave; contagens = new Map(); }
+  const n = (contagens.get(visitante) || 0) + 1;
+  contagens.set(visitante, n);
+  return n > LIMITE_HORA;
+}
+
+async function handler(req, res, env = process.env) {
+  if (aplicarCors(req, res)) return;
+  if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return res.status(500).json({ erro: "Configuração ausente." });
+
+  const corpo = req.body;
+  if (!corpo || typeof corpo !== "object" || !TIPOS.has(corpo.tipo)) return res.status(400).json({ erro: "Tipo inválido." });
+  if (JSON.stringify(corpo).length > LIMITE_CORPO) return res.status(413).json({ erro: "Corpo grande demais." });
+  if (ehBot((req.headers || {})["user-agent"])) return res.status(204).end();
+
+  const agora = new Date();
+  const linha = montarLinha(req, env, agora);
+  if (estourouLimite(linha.visitante, agora)) return res.status(204).end();
+
+  try {
+    await fetch(`${env.SUPABASE_URL}/rest/v1/acessos_site`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(linha),
+    });
+  } catch (e) { /* coleta nunca devolve erro ao site */ }
+  return res.status(204).end();
+}
+
+module.exports = handler;
+module.exports.default = handler;
+Object.assign(module.exports, { classificarOrigem, resumirUserAgent, ehBot, montarLinha, handler });
