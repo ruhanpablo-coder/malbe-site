@@ -61,8 +61,11 @@ html.travado{overflow:hidden}
 
 /* faixa de aviso */
 .aviso{background:var(--bordo-escuro);color:var(--ouro-claro);font-size:13.5px;text-align:center;min-height:38px;display:grid}
-.aviso a{display:grid;place-items:center;color:inherit;text-decoration:underline;text-decoration-color:rgba(231,207,156,.45);text-underline-offset:3px;padding:8px 16px;min-height:38px}
-.aviso a:hover{text-decoration-color:var(--ouro-claro)}
+.aviso a{display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none;padding:8px 16px;min-height:38px}
+.aviso .convite{text-decoration:underline;text-decoration-color:rgba(231,207,156,.45);text-underline-offset:3px}
+/* bolinha verde do convite: anda junto com o texto e quebra de linha com ele */
+.aviso .ponto{display:inline-block;vertical-align:middle;width:9px;height:9px;margin:-2px 9px 0 0;border-radius:50%;background:#25d366}
+.aviso a:hover .convite{text-decoration-color:var(--ouro-claro)}
 .aviso a:hover{text-decoration:underline}
 
 /* cabeçalho */

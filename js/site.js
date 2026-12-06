@@ -74,7 +74,13 @@ if(LOJA.aviso && (!LOJA.avisoAte || new Date().toLocaleDateString("sv-SE") <= LO
   const a = document.createElement("a");
   a.id = "wa-aviso";
   a.target = "_blank"; a.rel = "noopener";
-  a.textContent = LOJA.aviso;
+  const ponto = document.createElement("span");
+  ponto.className = "ponto";
+  ponto.setAttribute("aria-hidden", "true");
+  const convite = document.createElement("span");
+  convite.className = "convite";
+  convite.append(ponto, document.createTextNode(LOJA.aviso));
+  a.append(convite);
   $("#aviso").append(a);
 }else{
   $("#aviso").hidden = true;
