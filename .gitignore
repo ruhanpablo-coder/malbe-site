@@ -3,3 +3,4 @@
 .impeccable/
 .vercel
 .env*
+.env.local
