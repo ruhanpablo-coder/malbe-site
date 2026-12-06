@@ -5,6 +5,7 @@ const LOJA = {
   cidade: "Entregas combinadas pelo WhatsApp",
   destaque: "",                         // id fixo do vinho em destaque; normalmente vazio: o gestão manda `destaque: true` no produtos.json
   aviso: "Espumantes e tintos para as festas: peça pelo WhatsApp e garanta antes do Natal.",   // faixa no topo do site; vazio = sem faixa
+  avisoAte: "2026-12-24",               // último dia em que a faixa aparece (AAAA-MM-DD); vazio = sem prazo
   pagamento: "https://malbe-site.vercel.app/api/checkout",   // URL da função de pagamento na Vercel; vazio = sem botão "Pagar online"
   frete: "https://malbe-site.vercel.app/api/frete",           // URL da função de frete (Melhor Envio); vazio = sem cálculo de frete
   vantagens: [
@@ -19,6 +20,8 @@ let VINHOS = [];
 /* ============================================ */
 
 const fotoDe = v => v.foto || "img/marca/simbolo.png";
+/* as fotos grandes (700px) só valem no zoom do card; círculo e vitrine usam variantes leves de img/mini e img/m */
+const variante = (foto, pasta) => /^img\/[\w.-]+\.(png|jpe?g|webp)$/i.test(foto) ? foto.replace(/^img\//, "img/" + pasta + "/") : foto;
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $ = s => document.querySelector(s);
@@ -60,12 +63,14 @@ if(new URLSearchParams(location.search).get("transaction_nsu")){
   carrinho = {};
   guardar("malbe-carrinho", carrinho);
   LOJA.aviso = "Pagamento recebido! Obrigado pela compra. Vamos combinar a entrega pelo WhatsApp.";
+  LOJA.avisoAte = "";
   history.replaceState(null, "", location.pathname);
 }
 
 /* textos e links */
 /* a faixa inteira abre o WhatsApp: quem clica no convite já cai na conversa */
-if(LOJA.aviso){
+/* a faixa sai de cena sozinha depois do prazo (data local, formato AAAA-MM-DD) */
+if(LOJA.aviso && (!LOJA.avisoAte || new Date().toLocaleDateString("sv-SE") <= LOJA.avisoAte)){
   const a = document.createElement("a");
   a.id = "wa-aviso";
   a.target = "_blank"; a.rel = "noopener";
@@ -84,14 +89,27 @@ $("#vantagens").innerHTML = LOJA.vantagens.map(([t,d,i]) =>
 
 /* filtros */
 let tipos = ["todos"];
-const nomeFiltro = t => t === "todos" ? "Todos" : t + "s";
-/* cada categoria mostra a foto de um vinho daquele tipo, como os círculos do Vivino */
-const fotoTipo = t => (VINHOS.find(v => v.tipo === t && v.foto && v.disponivel !== false) || VINHOS.find(v => v.tipo === t && v.foto) || {}).foto;
+/* "Tinto" -> "Tintos", "Rosé" -> "Rosés", "Vinho Branco" -> "Vinhos Brancos" */
+const plural = p => /[szx]$/i.test(p) ? p : /[rn]$/i.test(p) ? p + "es" : /m$/i.test(p) ? p.slice(0, -1) + "ns" : p + "s";
+const nomeFiltro = t => t === "todos" ? "Todos" : t.split(" ").map(p => /^(de|da|do|e)$/i.test(p) ? p : plural(p)).join(" ");
+/* o vinho do card de destaque, escolhido uma vez e reusado pelos círculos */
+const vinhoDestaque = () => {
+  const tem = v => v.disponivel !== false;
+  return VINHOS.find(x => x.destaque && tem(x)) || VINHOS.find(x => x.id === LOJA.destaque && tem(x)) || VINHOS.find(x => tem(x) && x.foto) || VINHOS.find(tem);
+};
+/* cada categoria mostra a garrafa de um vinho daquele tipo — nunca a que já está no destaque */
+const fotoTipo = t => {
+  const destacado = (vinhoDestaque() || {}).id;
+  const c = VINHOS.filter(v => v.tipo === t && v.foto);
+  return ((c.find(v => v.disponivel !== false && v.id !== destacado) || c.find(v => v.id !== destacado) || c.find(v => v.disponivel !== false) || c[0]) || {}).foto;
+};
 /* "Todos" junta uma garrafa de cada tipo (até três) */
 function desenharFiltros(){
+  $("#filtros").removeAttribute("aria-busy");
+  $("#filtros").hidden = false;
   $("#filtros").innerHTML = tipos.map(t => {
     const fotos = (t === "todos" ? tipos.slice(1, 4).map(fotoTipo) : [fotoTipo(t)]).filter(Boolean);
-    const img = fotos.length ? fotos.map(f => `<img src="${esc(f)}" alt="" loading="lazy" decoding="async">`).join("") : `<img class="selo" src="img/marca/simbolo.png" alt="">`;
+    const img = fotos.length ? fotos.map(f => `<img src="${esc(variante(f, "mini"))}" alt="" loading="lazy" decoding="async">`).join("") : `<img class="selo" src="img/marca/simbolo.png" alt="">`;
     return `<button class="filtro" data-t="${esc(t)}" aria-pressed="${t===filtro}"><span class="circulo${fotos.length > 1 ? " trio" : ""}">${img}</span>${esc(nomeFiltro(t))}</button>`;
   }).join("");
 }
@@ -100,25 +118,37 @@ function desenharFiltros(){
 function desenharDestaque(){
   $("#destaque").classList.remove("esqueleto");
   $("#destaque").removeAttribute("aria-busy");
-  const tem = v => v.disponivel !== false;
-  const v = VINHOS.find(x => x.destaque && tem(x)) || VINHOS.find(x => x.id === LOJA.destaque && tem(x)) || VINHOS.find(x => tem(x) && x.foto) || VINHOS.find(tem);
-  if(!v){ $("#destaque").hidden = true; return; }
+  const v = vinhoDestaque();
+  if(!v){ $("#destaque").hidden = true; $(".topo-abertura").classList.add("sem-destaque"); return; }
   const qtd = carrinho[v.id] || 0;
   $("#destaque").hidden = false;
-  $("#destaque").innerHTML = `<div class="foto"><img src="${esc(fotoDe(v))}" alt="Garrafa de ${esc(v.nome)}" decoding="async"></div>
+  $(".topo-abertura").classList.remove("sem-destaque");
+  $("#destaque").innerHTML = `<div class="foto"><img src="${esc(variante(fotoDe(v), "m"))}" alt="Garrafa de ${esc(v.nome)}" decoding="async" fetchpriority="high"></div>
     <div>
       <span class="etiqueta">Destaque</span>
       <span class="vinicola">${esc(v.vinicola)}</span>
       <h2>${esc(v.nome)}</h2>
       <span class="uva">${esc(v.uva)}</span>
-      ${v.descricao ? `<p class="desc">${esc(v.descricao)}</p>` : ""}
+      ${v.descricao ? `<p class="desc" title="Toque para ler tudo">${esc(v.descricao)}</p>` : ""}
       <div class="preco">${v.preco ? brl(v.preco) : "Preço sob consulta"}</div>
       <div class="preco-caixa">${v.preco ? `Caixa com ${v.caixa}: ${brl(v.preco*v.caixa)}` : `Caixa com ${v.caixa} garrafas`}</div>
       <button class="add ${qtd?"no-carrinho":""}" data-id="${esc(v.id)}">${ICONE_CARRINHO}${qtd ? `No carrinho (${qtd})` : "Adicionar"}</button>
     </div>`;
 }
-$("#destaque").addEventListener("click", e => { const b = e.target.closest(".add"); if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); } });
-$("#filtros").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ filtro = b.dataset.t; desenharFiltros(); desenharGrade(); $("#vinhos").scrollIntoView({block:"start"}); } });
+$("#destaque").addEventListener("click", e => {
+  const b = e.target.closest(".add");
+  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
+  const d = e.target.closest(".desc");
+  if(d) d.classList.toggle("aberta");
+});
+$("#filtros").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if(!b) return;
+  filtro = b.dataset.t;
+  desenharFiltros(); desenharGrade();
+  /* a vitrine começa no título: o filtro escolhido continua à vista */
+  $("#vinhos").scrollIntoView({block:"start"});
+});
 
 /* vitrine */
 const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
@@ -128,11 +158,16 @@ function desenharGrade(){
   $("#grade").removeAttribute("aria-busy");
   const q = semAcento($("#busca").value.trim());
   const lista = VINHOS.filter(v => (filtro==="todos" || v.tipo===filtro) && (!q || semAcento(`${v.nome} ${v.vinicola} ${v.uva} ${v.tipo}`).includes(q)));
+  /* a vitrine diz o que está mostrando e quantos sobraram */
+  const recortada = !!q || filtro !== "todos";
+  $("#titulo-vitrine").textContent = q ? "Resultados da busca" : filtro === "todos" ? "Nossos vinhos" : nomeFiltro(filtro);
+  $("#resumo-vitrine").textContent = !VINHOS.length ? "" : recortada ? `${lista.length} de ${VINHOS.length} rótulos` : `${VINHOS.length} ${VINHOS.length === 1 ? "rótulo" : "rótulos"}`;
+  $("#limpar-filtro").hidden = !recortada;
   $("#grade").innerHTML = lista.length ? lista.map(v => {
     const qtd = carrinho[v.id] || 0;
     const tem = v.disponivel !== false;
     return `<article class="produto${tem ? "" : " indisponivel"}">
-      <div class="foto"><span class="selo-tipo">${tem ? esc(v.tipo) : "Indisponível"}</span>${tem && docura(v) ? `<span class="selo-doce">${docura(v)}</span>` : ""}<img src="${esc(fotoDe(v))}" alt="${v.foto ? "Garrafa de "+esc(v.nome) : "Foto em breve"}" loading="lazy" decoding="async" class="${v.foto?"":"sem-foto"}"></div>
+      <div class="foto"><span class="selo-tipo">${tem ? esc(v.tipo) : "Indisponível"}</span>${tem && docura(v) ? `<span class="selo-doce">${docura(v)}</span>` : ""}<img src="${esc(variante(fotoDe(v), "m"))}" alt="${v.foto ? "Garrafa de "+esc(v.nome) : "Foto em breve"}" loading="lazy" decoding="async" class="${v.foto?"":"sem-foto"}"></div>
       <div class="info">
         <span class="vinicola">${esc(v.vinicola)}</span>
         <h3>${esc(v.nome)}</h3>
@@ -155,7 +190,15 @@ $("#busca").addEventListener("input", () => {
   if(buscando && !buscavaAntes) $("#vinhos").scrollIntoView({block:"start"});
   buscavaAntes = buscando;
 });
+$("#limpar-filtro").addEventListener("click", () => {
+  filtro = "todos";
+  $("#busca").value = "";
+  buscavaAntes = false;
+  desenharFiltros(); desenharGrade();
+});
 $("#grade").addEventListener("click", e => {
+  const r = e.target.closest("[data-recarregar]");
+  if(r){ location.reload(); return; }
   const b = e.target.closest(".add");
   if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
   const d = e.target.closest(".desc");
@@ -183,6 +226,7 @@ function desenharCarrinho(){
   const total = totalPedido(ids);
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
   $("#contador").textContent = garrafas;
+  $("#abrir-carrinho").setAttribute("aria-label", garrafas ? `Abrir carrinho, ${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}` : "Abrir carrinho, vazio");
   const totalFinal = total === null ? null : total + (freteEscolhido ? freteEscolhido.valor : 0);
   $("#total").textContent = !ids.length ? "—" : totalFinal === null ? "Sob consulta" : brl(totalFinal) + (freteEscolhido ? " com frete" : "");
   $("#enviar").disabled = !ids.length;
@@ -190,7 +234,7 @@ function desenharCarrinho(){
   $("#pagar").disabled = !ids.length || total === null;
   $("#itens").innerHTML = ids.length ? ids.map(id => {
     const v = VINHOS.find(x => x.id===id);
-    return `<div class="item"><img src="${esc(fotoDe(v))}" alt=""><div><strong>${esc(v.nome)}</strong><small>${v.preco ? brl(v.preco)+" a garrafa" : "Preço sob consulta"}</small></div>
+    return `<div class="item"><img src="${esc(variante(fotoDe(v), "mini"))}" alt="" loading="lazy"><div><strong>${esc(v.nome)}</strong><small>${v.preco ? brl(v.preco)+" a garrafa" : "Preço sob consulta"}</small></div>
       <div class="qtd"><button data-id="${esc(id)}" data-d="-1" aria-label="Tirar uma garrafa de ${esc(v.nome)}">−</button><span>${carrinho[id]}</span><button data-id="${esc(id)}" data-d="1" aria-label="Adicionar uma garrafa de ${esc(v.nome)}">+</button></div></div>`;
   }).join("") : `<p class="carrinho-vazio">Seu carrinho está vazio. Escolha um vinho na vitrine para começar.</p>`;
 }
@@ -361,9 +405,47 @@ function enderecoEntrega(){
   return endereco;
 }
 
-/* aviso de idade */
-if(!ler("malbe-maior", false)){ $("#idade").hidden = false; $("#sou-maior").focus(); }
-$("#sou-maior").addEventListener("click", () => { guardar("malbe-maior", true); $("#idade").hidden = true; });
+/* aviso de idade: enquanto está aberto, o resto da página não rola nem recebe foco */
+const jaInerte = new Set();
+function travarFora(){
+  for(const el of document.body.children){
+    if(el.id === "idade") continue;
+    if(el.hasAttribute("inert")) jaInerte.add(el); else el.setAttribute("inert", "");
+  }
+}
+function soltarFora(){
+  for(const el of document.body.children){
+    if(el.id === "idade" || jaInerte.has(el)) continue;
+    el.removeAttribute("inert");
+  }
+  jaInerte.clear();
+}
+if(!ler("malbe-maior", false)){
+  $("#idade").hidden = false;
+  document.documentElement.classList.add("travado");
+  travarFora();
+  $("#sou-maior").focus();
+}
+$("#sou-maior").addEventListener("click", () => {
+  guardar("malbe-maior", true);
+  $("#idade").hidden = true;
+  document.documentElement.classList.remove("travado");
+  soltarFora();
+  /* quem usa teclado ou leitor de tela entra na loja pelo começo, não solto no body */
+  $("#titulo-abertura").focus();
+});
+/* "não, sair": volta para onde a pessoa estava, em vez de jogá-la num buscador */
+$("#nao-sou-maior").addEventListener("click", e => {
+  if(history.length > 1 && document.referrer){ e.preventDefault(); history.back(); }
+});
+
+/* foto nova, ainda sem variante leve em img/mini ou img/m: usa o arquivo original */
+document.addEventListener("error", e => {
+  const img = e.target;
+  if(img.tagName !== "IMG") return;
+  const m = (img.getAttribute("src") || "").match(/^img\/(?:mini|m)\/(.+)$/);
+  if(m) img.src = "img/" + m[1];
+}, true);
 
 /* fotos quadradas (da Mistral) ganham zoom para a garrafa ocupar o card */
 document.addEventListener("load", e => {
@@ -417,8 +499,11 @@ fetch("produtos.json", {cache: "no-cache"})
   })
   .catch(() => {
     $("#destaque").hidden = true;
+    $(".topo-abertura").classList.add("sem-destaque");
+    $("#filtros").hidden = true;
     $("#grade").removeAttribute("aria-busy");
-    $("#grade").innerHTML = `<div class="vazio">Não foi possível carregar os vinhos agora. Recarregue a página ou fale com a gente pelo WhatsApp.</div>`;
+    $("#resumo-vitrine").textContent = "";
+    $("#grade").innerHTML = `<div class="vazio"><p>Não foi possível carregar os vinhos agora. Pode ser a conexão.</p><div class="acoes-erro"><button class="btn btn-bordo" type="button" data-recarregar>Tentar de novo</button><a class="btn btn-wa" href="${waLink(ola)}" target="_blank" rel="noopener">Falar pelo WhatsApp</a></div></div>`;
   });
 desenharCarrinho();
 registrarAcesso("pageview");
