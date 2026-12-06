@@ -26,6 +26,22 @@ const waLink = txt => `https://wa.me/${LOJA.whatsapp}${txt ? "?text="+encodeURIC
 const guardar = (k,v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const ler = (k,padrao) => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; }catch(e){ return padrao; } };
 
+/* ===== Acessos anônimos: beacon para o painel do gestão. Sem cookie e sem
+   localStorage; a sessão morre com a aba. Falha aqui nunca quebra o site. */
+const ACESSO_URL = "https://malbe-site.vercel.app/api/acesso";
+function registrarAcesso(tipo, extra){
+  try{
+    let sessao;
+    try{
+      sessao = sessionStorage.getItem("malbe-sessao");
+      if(!sessao){ sessao = crypto.randomUUID(); sessionStorage.setItem("malbe-sessao", sessao); }
+    }catch(e){ sessao = crypto.randomUUID(); }
+    const json = JSON.stringify({ tipo, sessao, referrer: document.referrer || "", ...extra });
+    if(!(navigator.sendBeacon && navigator.sendBeacon(ACESSO_URL, new Blob([json], {type:"application/json"}))))
+      fetch(ACESSO_URL, { method:"POST", keepalive:true, headers:{"Content-Type":"application/json"}, body: json }).catch(()=>{});
+  }catch(e){ /* coleta é opcional */ }
+}
+
 const ICONE_CARRINHO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>';
 const ICONES = {
   chat:'<path d="M4 5h16v11H9l-5 4z"/>',
@@ -100,7 +116,7 @@ function desenharDestaque(){
       <button class="add ${qtd?"no-carrinho":""}" data-id="${esc(v.id)}">${ICONE_CARRINHO}${qtd ? `No carrinho (${qtd})` : "Adicionar"}</button>
     </div>`;
 }
-$("#destaque").addEventListener("click", e => { const b = e.target.closest(".add"); if(b){ mudar(b.dataset.id, 1); abrir(); } });
+$("#destaque").addEventListener("click", e => { const b = e.target.closest(".add"); if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); } });
 $("#filtros").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ filtro = b.dataset.t; desenharFiltros(); desenharGrade(); $("#vinhos").scrollIntoView({block:"start"}); } });
 
 /* vitrine */
@@ -140,7 +156,7 @@ $("#busca").addEventListener("input", () => {
 });
 $("#grade").addEventListener("click", e => {
   const b = e.target.closest(".add");
-  if(b){ mudar(b.dataset.id, 1); abrir(); return; }
+  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
   const d = e.target.closest(".desc");
   if(d) d.classList.toggle("aberta");
 });
@@ -404,3 +420,4 @@ fetch("produtos.json", {cache: "no-cache"})
     $("#grade").innerHTML = `<div class="vazio">Não foi possível carregar os vinhos agora. Recarregue a página ou fale com a gente pelo WhatsApp.</div>`;
   });
 desenharCarrinho();
+registrarAcesso("pageview");
