@@ -196,3 +196,26 @@ test('sem frete nada muda: link só com os itens e nenhum PATCH de frete', async
   assert.ok(!link.corpo.items.some(i => /frete/i.test(i.description)));
   assert.ok(!chamadas.some(c => c.corpo && c.corpo.custo_entrega !== undefined));
 });
+
+test('com Bearer válido a RPC recebe p_auth_user; sem Bearer, a chave não vai', async t => {
+  const chamadas = [];
+  t.mock.method(globalThis, 'fetch', async (url, opcoes = {}) => {
+    const u = String(url);
+    chamadas.push({ url: u, corpo: opcoes.body ? JSON.parse(opcoes.body) : null });
+    if (u.includes('/auth/v1/user')) return { ok: true, status: 200, json: async () => ({ id: 'U9', user_metadata: {} }) };
+    if (u.includes('/rpc/criar_pedido_site')) return { ok: true, status: 200, json: async () => RPC_OK };
+    if (u.includes('infinitepay.io/links')) return { ok: true, status: 200, json: async () => ({ url: 'https://pay.infinitepay.io/abc' }) };
+    return { ok: true, status: 204, json: async () => null };
+  });
+  const res = resFalsa();
+  await handler({ ...REQ, headers: { ...REQ.headers, authorization: 'Bearer tok' } }, res);
+  assert.equal(res.codigo, 200);
+  const rpc = chamadas.find(c => c.url.includes('/rpc/criar_pedido_site'));
+  assert.equal(rpc.corpo.p_auth_user, 'U9');
+
+  chamadas.length = 0;
+  const res2 = resFalsa();
+  await handler(REQ, res2);
+  const rpc2 = chamadas.find(c => c.url.includes('/rpc/criar_pedido_site'));
+  assert.ok(!('p_auth_user' in rpc2.corpo), 'fluxo anônimo não pode mandar p_auth_user');
+});

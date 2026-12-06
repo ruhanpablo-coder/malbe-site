@@ -6,7 +6,7 @@
    Env: INFINITEPAY_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
    MELHOR_ENVIO_TOKEN, FRETE_CEP_ORIGEM. */
 
-const { rpc, logIntegracao, aplicarCors, SITE, baseFuncoes, cotarFrete } = require("./_lib.js");
+const { rpc, logIntegracao, aplicarCors, SITE, baseFuncoes, cotarFrete, usuarioDoToken } = require("./_lib.js");
 
 module.exports = async (req, res) => {
   if (aplicarCors(req, res)) return;
@@ -57,7 +57,13 @@ module.exports = async (req, res) => {
   const order_nsu = `malbe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   // 1) Pedido no gestão: preço e estoque validados no banco.
-  const criado = await rpc("criar_pedido_site", { p_order_nsu: order_nsu, p_cliente_nome: nome, p_itens: lista, p_cliente_telefone: telefone }, env);
+  /* Cliente logado: o JWT (opcional) vira p_auth_user e o pedido ganha dono. */
+  const token = String((req.headers && req.headers.authorization) || "").replace(/^Bearer /, "");
+  const usuario = token ? await usuarioDoToken(token, env) : null;
+  const criado = await rpc("criar_pedido_site", {
+    p_order_nsu: order_nsu, p_cliente_nome: nome, p_itens: lista, p_cliente_telefone: telefone,
+    ...(usuario ? { p_auth_user: usuario.id } : {}),
+  }, env);
   if (!criado.ok) {
     const mensagem = (criado.dados && criado.dados.message) || "Não foi possível registrar o pedido.";
     await logIntegracao({ direcao: "checkout", request: { order_nsu, itens: lista }, response: criado.dados, statusHttp: criado.status, erro: mensagem }, env);
