@@ -190,7 +190,8 @@ h2{font-family:var(--serif);font-weight:700;font-size:clamp(26px,3vw,36px);line-
 
 
 /* rodapé */
-footer{background:var(--bordo-escuro);color:#e6d6c6;font-size:14.5px}
+footer{background:var(--bordo-escuro);color:#e6d6c6;font-size:14.5px;position:relative;overflow:hidden}
+.andes-rodape{position:absolute;right:-60px;bottom:-30px;width:620px;height:auto;color:var(--ouro-claro);opacity:.08;pointer-events:none}
 footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px;padding-top:48px;padding-bottom:32px}
 footer h3{font-family:var(--sans);font-weight:600;font-size:17px;color:var(--papel);margin:0 0 12px}
 footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -403,6 +404,14 @@ aside.carrinho.aberto{transform:none}
 </main>
 
 <footer>
+  <svg class="andes-rodape" viewBox="0 0 440 240" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="366" cy="54" r="20" stroke-width="2.5"/>
+    <path d="M14 150 C 48 120, 64 92, 84 70 C 96 58, 104 60, 114 74 C 126 92, 136 104, 148 112 C 166 96, 176 68, 192 46 C 202 33, 210 34, 220 50 C 238 78, 252 100, 272 116 C 286 102, 294 86, 308 72 C 318 62, 326 64, 336 78 C 356 106, 380 132, 412 150"/>
+    <path d="M84 70 L94 82 L103 72 M192 46 L203 60 L213 50 M308 72 L317 84 L326 76" stroke-width="2"/>
+    <path d="M14 150 H 426" stroke-width="1.5" opacity=".7"/>
+    <path d="M30 172 Q220 158 410 172 M46 194 Q220 180 394 194 M64 216 Q220 202 376 216" stroke-width="1.5" opacity=".55"/>
+    <path d="M84 238 Q220 224 356 238" stroke-width="1.5" opacity=".4"/>
+  </svg>
   <div class="wrap">
     <div>
       <img class="logo-rodape" src="img/marca/logo-horizontal-negativa.png" alt="Malbê Vinhos Selecionados" width="210" height="64" loading="lazy">
