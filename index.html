@@ -26,7 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bordo:#5c0d1d;      /* fundo do selo */
@@ -40,9 +40,11 @@
   --branco:#ffffff;
   --areia:#f7f3f0;      /* fundo das fotos, no estilo Vivino */
   --areia-escura:#efe7e1;
-  --verde-wa:#167a40;
+  --verde-wa:#0b6150;
   --verde-btn:#0b6150;
+  --vermelho:#b42318;
   --sans:"Lexend", system-ui, -apple-system, sans-serif;
+  --serif:"Playfair Display", Georgia, serif;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -56,7 +58,6 @@ button{font:inherit;cursor:pointer}
 
 /* faixa de aviso */
 .aviso{background:var(--bordo-escuro);color:var(--ouro-claro);font-size:13.5px;text-align:center;padding:8px 16px}
-.aviso .ponto{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:9px;vertical-align:1px}
 
 /* cabeçalho */
 header.topo{background:var(--branco);color:var(--tinta);position:sticky;top:0;z-index:20;box-shadow:0 1px 0 var(--linha),0 2px 10px rgba(30,30,30,.05)}
@@ -82,7 +83,7 @@ footer .logo-rodape{width:210px;height:auto;margin:-6px 0 14px -6px}
 /* abertura: faixa clara com título e categorias, como a home do Vivino */
 .abertura{background:var(--areia);padding:48px 0 32px}
 .topo-abertura{display:grid;grid-template-columns:1fr minmax(0,500px);gap:48px;align-items:center;margin-bottom:40px}
-.abertura h1{font-family:var(--sans);font-weight:600;font-size:clamp(32px,4vw,48px);line-height:1.1;letter-spacing:-.015em;margin:0;max-width:14ch}
+.abertura h1{font-family:var(--serif);font-weight:700;font-size:clamp(34px,4.2vw,52px);line-height:1.08;letter-spacing:-.01em;margin:0;max-width:14ch}
 .abertura .chamada p{margin:12px 0 24px;color:var(--cinza);font-size:17px;max-width:40ch}
 .btn-bordo{background:var(--bordo);color:var(--branco)}
 .btn-bordo:hover{background:var(--bordo-escuro)}
@@ -97,9 +98,9 @@ footer .logo-rodape{width:210px;height:auto;margin:-6px 0 14px -6px}
 .destaque .vinicola{display:block;font-size:14px;color:var(--ouro-claro)}
 .destaque h2{font-size:22px;line-height:1.2;margin:2px 0 4px}
 .destaque .uva{font-size:14px;opacity:.8}
-.destaque .desc{color:var(--papel);opacity:.78;margin-top:8px;-webkit-line-clamp:3}
+.destaque .desc{color:#e8d8c6;margin-top:8px;-webkit-line-clamp:3}
 .destaque .preco{color:var(--ouro-claro);margin-top:12px}
-.destaque .preco-caixa{color:var(--papel);opacity:.7}
+.destaque .preco-caixa{color:#dcc9b4}
 .destaque .add{background:var(--ouro);color:var(--bordo-escuro);font-weight:600}
 .destaque .add:hover{background:var(--ouro-claro)}
 .destaque .add.no-carrinho{background:transparent;color:var(--ouro-claro);box-shadow:inset 0 0 0 1.5px var(--ouro-claro)}
@@ -125,7 +126,7 @@ footer .logo-rodape{width:210px;height:auto;margin:-6px 0 14px -6px}
 /* vitrine: cards no estilo Vivino (foto em fundo areia, texto solto embaixo, botão em pílula) */
 section.bloco{padding:56px 0;scroll-margin-top:120px}
 .cabeca-bloco{margin-bottom:24px}
-h2{font-family:var(--sans);font-weight:600;font-size:clamp(26px,3vw,34px);line-height:1.15;letter-spacing:-.01em;margin:0}
+h2{font-family:var(--serif);font-weight:700;font-size:clamp(26px,3vw,36px);line-height:1.15;letter-spacing:-.005em;margin:0}
 .cabeca-bloco p{margin:6px 0 0;color:var(--cinza);font-size:16px}
 .filtros{display:flex;gap:28px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 8px;margin-bottom:32px}
 .filtro{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;background:none;border:0;padding:0;color:var(--tinta);font-size:15px;font-weight:500;-webkit-user-select:none;user-select:none}
@@ -145,6 +146,7 @@ h2{font-family:var(--sans);font-weight:600;font-size:clamp(26px,3vw,34px);line-h
 .produto:hover .foto img.quadrada{transform:scale(1.35)}
 .produto .foto img.sem-foto{inset:30%;width:40%;height:40%;border-radius:50%;opacity:.85;mix-blend-mode:normal}
 .selo-tipo{z-index:1;position:absolute;top:10px;left:10px;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;background:var(--bordo);color:var(--branco)}
+.selo-doce{z-index:1;position:absolute;top:10px;right:10px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--ouro);color:var(--bordo-escuro)}
 .produto .info{padding:14px 2px 0;display:flex;flex-direction:column;gap:2px;flex:1}
 .produto .vinicola{font-size:14px;color:var(--cinza)}
 .produto h3{font-family:var(--sans);font-weight:600;font-size:16.5px;line-height:1.3;margin:0}
@@ -152,7 +154,7 @@ h2{font-family:var(--sans);font-weight:600;font-size:clamp(26px,3vw,34px);line-h
 .desc{font-size:13.5px;line-height:1.5;color:var(--cinza);margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
 .desc.aberta{-webkit-line-clamp:unset;display:block}
 .precos{margin-top:auto;padding-top:12px;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
-.preco{font-size:20px;font-weight:600;color:var(--bordo)}
+.preco{font-family:var(--serif);font-size:21px;font-weight:700;color:var(--bordo)}
 .preco-caixa{font-size:13.5px;color:var(--cinza)}
 .add{align-self:flex-start;margin-top:12px;display:inline-flex;align-items:center;gap:7px;background:var(--verde-btn);color:var(--branco);border:0;border-radius:999px;padding:8px 18px 8px 14px;font-weight:500;font-size:14.5px;transition:background .15s}
 .add svg{width:18px;height:18px;flex:none}
@@ -163,6 +165,20 @@ h2{font-family:var(--sans);font-weight:600;font-size:clamp(26px,3vw,34px);line-h
 .produto.indisponivel .selo-tipo{background:#e4dedb;color:#4f4749}
 .add:disabled{background:var(--areia);color:var(--cinza);cursor:not-allowed}
 .vazio{grid-column:1/-1;padding:40px;text-align:center;color:var(--cinza);background:var(--areia);border-radius:12px}
+/* esqueleto: a vitrine e o destaque já têm forma antes de os vinhos chegarem */
+@keyframes pulso{50%{opacity:.55}}
+.esqueleto .foto{animation:pulso 1.4s ease-in-out infinite}
+.linha-esq{display:block;height:13px;border-radius:6px;background:var(--areia-escura);margin:6px 0;animation:pulso 1.4s ease-in-out infinite}
+.destaque .linha-esq{background:rgba(245,238,226,.18)}
+.l40{width:40%}.l50{width:50%}.l60{width:60%}.l90{width:90%}
+
+/* origem: Mendoza, aos pés dos Andes */
+.origem{background:linear-gradient(135deg,var(--bordo),var(--bordo-escuro));color:var(--papel)}
+.origem .wrap{display:grid;grid-template-columns:minmax(0,440px) 1fr;gap:48px;align-items:center}
+.origem h2{color:var(--papel)}
+.origem p{margin:12px 0 0;max-width:52ch;color:#e8d8c6;font-size:16px}
+.origem .andes{width:100%;height:auto;color:var(--ouro-claro)}
+@media (max-width:900px){.origem .wrap{grid-template-columns:1fr;gap:28px}.origem .andes{max-width:360px}}
 
 /* como pedir */
 .como{background:var(--areia)}
@@ -176,7 +192,7 @@ h2{font-family:var(--sans);font-weight:600;font-size:clamp(26px,3vw,34px);line-h
 /* rodapé */
 footer{background:var(--bordo-escuro);color:#e6d6c6;font-size:14.5px}
 footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px;padding-top:48px;padding-bottom:32px}
-footer h4{font-family:var(--sans);font-weight:600;font-size:17px;color:var(--papel);margin:0 0 12px}
+footer h3{font-family:var(--sans);font-weight:600;font-size:17px;color:var(--papel);margin:0 0 12px}
 footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 footer a{text-decoration:none}
 footer a:hover{text-decoration:underline}
@@ -208,7 +224,7 @@ aside.carrinho.aberto{transform:none}
 .item strong{display:block;font-size:15px;line-height:1.25}
 .item small{color:var(--cinza)}
 .qtd{display:flex;align-items:center;border:1px solid var(--linha);border-radius:6px;background:var(--branco)}
-.qtd button{background:none;border:0;width:32px;height:32px;font-size:18px;color:var(--bordo)}
+.qtd button{background:none;border:0;width:44px;height:44px;font-size:18px;color:var(--bordo)}
 .qtd span{min-width:24px;text-align:center;font-weight:600}
 .carrinho-vazio{padding:40px 0;text-align:center;color:var(--cinza)}
 .carrinho footer{background:var(--branco);color:var(--tinta);border-top:1px solid var(--linha);padding:18px 20px;font-size:15px}
@@ -224,11 +240,13 @@ aside.carrinho.aberto{transform:none}
 .enviar{width:100%;background:var(--verde-wa);color:#fff;border:0;border-radius:6px;padding:14px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
 .enviar:disabled{opacity:.45;cursor:not-allowed}
 .enviar svg{width:20px;height:20px}
-.pagar{width:100%;background:var(--bordo);color:#fff;border:0;border-radius:6px;padding:14px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;transition:background .15s}
-.pagar:hover{background:var(--bordo-escuro)}
+.pagar{width:100%;background:var(--branco);color:var(--bordo);border:1.5px solid var(--bordo);border-radius:6px;padding:13px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;transition:background .15s}
+.pagar:hover{background:var(--areia)}
 .pagar:disabled{opacity:.45;cursor:not-allowed}
 .pagar svg{width:20px;height:20px}
 .obs{font-size:13px;color:var(--cinza);margin:10px 0 0}
+.erro{font-size:14px;color:var(--vermelho);margin:0 0 10px}
+.carrinho .grupo{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--cinza);margin:14px 0 8px;padding-top:14px;border-top:1px solid var(--linha)}
 
 /* idade */
 .idade{position:fixed;inset:0;z-index:60;background:rgba(58,7,18,.92);display:grid;place-items:center;padding:20px}
@@ -267,7 +285,7 @@ aside.carrinho.aberto{transform:none}
   .abertura{padding-top:32px}
   .destaque{grid-template-columns:112px 1fr;gap:16px;padding:16px}
   .destaque h2{font-size:18px}
-  .destaque .desc{display:none}
+  .destaque .desc{-webkit-line-clamp:2}
   .destaque .add{width:auto}  .filtro{font-size:14px}
   .add{width:100%;justify-content:center}
   section.bloco{padding:44px 0}
@@ -319,7 +337,16 @@ aside.carrinho.aberto{transform:none}
           <p>Rótulos escolhidos a dedo. Monte o carrinho e peça pelo WhatsApp.</p>
           <a class="btn btn-bordo" href="#vinhos">Ver os vinhos</a>
         </div>
-        <article class="destaque" id="destaque" hidden></article>
+        <article class="destaque esqueleto" id="destaque" aria-busy="true">
+          <div class="foto"></div>
+          <div>
+            <span class="etiqueta">Destaque</span>
+            <span class="linha-esq l50"></span>
+            <span class="linha-esq l90"></span>
+            <span class="linha-esq l60"></span>
+            <span class="linha-esq l40"></span>
+          </div>
+        </article>
       </div>
       <div class="filtros" role="group" aria-label="Filtrar por tipo" id="filtros"></div>
     </div>
@@ -334,7 +361,31 @@ aside.carrinho.aberto{transform:none}
       <div class="cabeca-bloco">
         <h2>Nossos vinhos</h2>
       </div>
-      <div class="grade" id="grade"></div>
+      <div class="grade" id="grade" aria-busy="true">
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+        <article class="produto esqueleto" aria-hidden="true"><div class="foto"></div><div class="info"><span class="linha-esq l40"></span><span class="linha-esq l90"></span><span class="linha-esq l60"></span></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco origem" aria-label="Origem dos vinhos">
+    <div class="wrap">
+      <svg class="andes" viewBox="0 0 440 240" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Ilustração da cordilheira dos Andes sobre fileiras de vinhedo">
+        <circle cx="366" cy="54" r="20" stroke-width="2.5"/>
+        <path d="M14 150 C 48 120, 64 92, 84 70 C 96 58, 104 60, 114 74 C 126 92, 136 104, 148 112 C 166 96, 176 68, 192 46 C 202 33, 210 34, 220 50 C 238 78, 252 100, 272 116 C 286 102, 294 86, 308 72 C 318 62, 326 64, 336 78 C 356 106, 380 132, 412 150"/>
+        <path d="M84 70 L94 82 L103 72 M192 46 L203 60 L213 50 M308 72 L317 84 L326 76" stroke-width="2"/>
+        <path d="M14 150 H 426" stroke-width="1.5" opacity=".7"/>
+        <path d="M30 172 Q220 158 410 172 M46 194 Q220 180 394 194 M64 216 Q220 202 376 216" stroke-width="1.5" opacity=".55"/>
+        <path d="M84 238 Q220 224 356 238" stroke-width="1.5" opacity=".4"/>
+      </svg>
+      <div>
+        <h2>De Mendoza para a sua mesa</h2>
+        <p>Os rótulos da Malbê vêm das regiões que fizeram a fama do vinho argentino — Luján de Cuyo e Vale de Uco, vinhedos de altitude aos pés dos Andes. A gente escolhe garrafa a garrafa e você recebe sem atravessador: é pedir pelo WhatsApp e brindar.</p>
+      </div>
     </div>
   </section>
 
@@ -359,14 +410,14 @@ aside.carrinho.aberto{transform:none}
       <div class="redes"><a id="wa-redes" href="#" target="_blank" rel="noopener" aria-label="WhatsApp da Malbê"><svg class="ic" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.6 4.9 2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4Z"/></svg></a><a id="ig-redes" href="#" target="_blank" rel="noopener" aria-label="Instagram da Malbê"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg></a></div>
     </div>
     <div>
-      <h4>Atendimento</h4>
+      <h3>Atendimento</h3>
       <ul>
         <li><a class="com-ic" id="wa-rodape" href="#" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.6 4.9 2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4Z"/></svg>WhatsApp</a></li>
         <li><a class="com-ic" id="ig-rodape" href="#" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>Instagram</a></li>
       </ul>
     </div>
     <div>
-      <h4>Navegue</h4>
+      <h3>Navegue</h3>
       <ul>
         <li><a class="com-ic" href="#vinhos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4v4l1.5 3v12a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V9L10 6z"/><path d="M8.5 13h7"/></svg>Nossos vinhos</a></li>
         <li><a class="com-ic" href="#como-pedir"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>Como pedir</a></li>
@@ -386,15 +437,16 @@ aside.carrinho.aberto{transform:none}
 </a>
 
 <div class="fundo" id="fundo"></div>
-<aside class="carrinho" id="carrinho" aria-label="Carrinho" aria-hidden="true">
+<aside class="carrinho" id="carrinho" aria-label="Carrinho" aria-hidden="true" inert>
   <header>
     <h2>Seu pedido</h2>
     <button class="fechar" id="fechar-carrinho" aria-label="Fechar carrinho">×</button>
   </header>
   <div class="itens" id="itens"></div>
   <footer>
-    <div class="total"><span>Total</span><span id="total">Sob consulta</span></div>
+    <div class="total"><span>Total</span><span id="total">—</span></div>
     <div id="frete" hidden>
+      <h3 class="grupo">Entrega</h3>
       <label for="cep">Calcular frete (CEP)</label>
       <div class="frete-linha">
         <input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">
@@ -405,19 +457,21 @@ aside.carrinho.aberto{transform:none}
         <label for="rua">Endereço de entrega</label>
         <input id="rua" autocomplete="address-line1" placeholder="Rua / avenida">
         <div class="frete-linha">
-          <input id="numero" autocomplete="address-line2" placeholder="Número">
-          <input id="complemento" placeholder="Complemento (opcional)">
+          <input id="numero" autocomplete="address-line2" placeholder="Número" aria-label="Número">
+          <input id="complemento" placeholder="Complemento (opcional)" aria-label="Complemento (opcional)">
         </div>
         <div class="frete-linha">
-          <input id="bairro" placeholder="Bairro">
-          <input id="cidade" autocomplete="address-level2" placeholder="Cidade">
+          <input id="bairro" placeholder="Bairro" aria-label="Bairro">
+          <input id="cidade" autocomplete="address-level2" placeholder="Cidade" aria-label="Cidade">
         </div>
       </div>
     </div>
+    <h3 class="grupo">Seus dados</h3>
     <label for="nome">Seu nome</label>
     <input id="nome" autocomplete="name" required placeholder="Para a gente saber com quem fala">
     <label for="telefone">Seu WhatsApp</label>
-    <input id="telefone" type="tel" autocomplete="tel" inputmode="numeric" required placeholder="(47) 99999-0000 — para combinar a entrega">
+    <input id="telefone" type="tel" autocomplete="tel" inputmode="numeric" required placeholder="(18) 99999-0000 — para combinar a entrega">
+    <p class="erro" id="form-erro" hidden></p>
     <button class="enviar" id="enviar" disabled>
       <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Z"/></svg>
       Enviar pedido pelo WhatsApp

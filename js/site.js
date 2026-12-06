@@ -4,13 +4,13 @@ const LOJA = {
   instagram: "https://www.instagram.com/malbevinhos01/",
   cidade: "Entregas combinadas pelo WhatsApp",
   destaque: "",                         // id fixo do vinho em destaque; normalmente vazio: o gestão manda `destaque: true` no produtos.json
-  aviso: "Faça suas compras para as festas de fim de ano. Peça pelo WhatsApp.",   // faixa no topo do site; vazio = sem faixa
+  aviso: "Espumantes e tintos para as festas: peça pelo WhatsApp e garanta antes do Natal.",   // faixa no topo do site; vazio = sem faixa
   pagamento: "https://malbe-site.vercel.app/api/checkout",   // URL da função de pagamento na Vercel; vazio = sem botão "Pagar online"
   frete: "https://malbe-site.vercel.app/api/frete",           // URL da função de frete (Melhor Envio); vazio = sem cálculo de frete
   vantagens: [
     ["Pedido pelo WhatsApp", "Monte o carrinho e envie a mensagem pronta.", "chat"],
     ["Caixa fechada", "Leve 4 ou 6 garrafas do mesmo vinho.", "caixa"],
-    ["Estoque limitado", "", "garrafa"],
+    ["Estoque limitado", "Lotes pequenos: acabou, só na próxima leva.", "garrafa"],
   ],
 };
 
@@ -48,8 +48,7 @@ if(new URLSearchParams(location.search).get("transaction_nsu")){
 
 /* textos e links */
 if(LOJA.aviso){
-  $("#aviso").innerHTML = `<span class="ponto" aria-hidden="true"></span>`;
-  $("#aviso").append(LOJA.aviso);
+  $("#aviso").textContent = LOJA.aviso;
 }else{
   $("#aviso").hidden = true;
 }
@@ -77,6 +76,8 @@ function desenharFiltros(){
 
 /* vinho em destaque no topo: o marcado no gestão (destaque no produtos.json), senão a configuração, senão o primeiro disponível com foto */
 function desenharDestaque(){
+  $("#destaque").classList.remove("esqueleto");
+  $("#destaque").removeAttribute("aria-busy");
   const tem = v => v.disponivel !== false;
   const v = VINHOS.find(x => x.destaque && tem(x)) || VINHOS.find(x => x.id === LOJA.destaque && tem(x)) || VINHOS.find(x => tem(x) && x.foto) || VINHOS.find(tem);
   if(!v){ $("#destaque").hidden = true; return; }
@@ -99,14 +100,17 @@ $("#filtros").addEventListener("click", e => { const b = e.target.closest("butto
 
 /* vitrine */
 const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+/* selo de doçura: iniciante decide por doce vs seco antes de decidir por uva */
+const docura = v => /demi.sec/i.test(`${v.nome} ${v.uva}`) ? "Demi-sec" : /doce/i.test(`${v.nome} ${v.uva} ${v.descricao}`) ? "Doce" : "";
 function desenharGrade(){
+  $("#grade").removeAttribute("aria-busy");
   const q = semAcento($("#busca").value.trim());
   const lista = VINHOS.filter(v => (filtro==="todos" || v.tipo===filtro) && (!q || semAcento(`${v.nome} ${v.vinicola} ${v.uva} ${v.tipo}`).includes(q)));
   $("#grade").innerHTML = lista.length ? lista.map(v => {
     const qtd = carrinho[v.id] || 0;
     const tem = v.disponivel !== false;
     return `<article class="produto${tem ? "" : " indisponivel"}">
-      <div class="foto"><span class="selo-tipo">${tem ? esc(v.tipo) : "Indisponível"}</span><img src="${esc(fotoDe(v))}" alt="${v.foto ? "Garrafa de "+esc(v.nome) : "Foto em breve"}" loading="lazy" decoding="async" class="${v.foto?"":"sem-foto"}"></div>
+      <div class="foto"><span class="selo-tipo">${tem ? esc(v.tipo) : "Indisponível"}</span>${tem && docura(v) ? `<span class="selo-doce">${docura(v)}</span>` : ""}<img src="${esc(fotoDe(v))}" alt="${v.foto ? "Garrafa de "+esc(v.nome) : "Foto em breve"}" loading="lazy" decoding="async" class="${v.foto?"":"sem-foto"}"></div>
       <div class="info">
         <span class="vinicola">${esc(v.vinicola)}</span>
         <h3>${esc(v.nome)}</h3>
@@ -121,9 +125,20 @@ function desenharGrade(){
     </article>`;
   }).join("") : `<div class="vazio">Nenhum vinho encontrado para essa busca. Tente o nome da uva ou da vinícola.</div>`;
 }
-$("#busca").addEventListener("input", () => { desenharGrade(); if($("#busca").value) $("#vinhos").scrollIntoView({block:"start"}); });
-$("#grade").addEventListener("click", e => { const d = e.target.closest(".desc"); if(d){ d.classList.toggle("aberta"); return; } });
-$("#grade").addEventListener("click", e => { const b = e.target.closest(".add"); if(b){ mudar(b.dataset.id, 1); abrir(); } });
+/* a vitrine só rola para a busca quando ela começa, não a cada tecla */
+let buscavaAntes = false;
+$("#busca").addEventListener("input", () => {
+  desenharGrade();
+  const buscando = !!$("#busca").value;
+  if(buscando && !buscavaAntes) $("#vinhos").scrollIntoView({block:"start"});
+  buscavaAntes = buscando;
+});
+$("#grade").addEventListener("click", e => {
+  const b = e.target.closest(".add");
+  if(b){ mudar(b.dataset.id, 1); abrir(); return; }
+  const d = e.target.closest(".desc");
+  if(d) d.classList.toggle("aberta");
+});
 
 /* carrinho */
 /* total só aparece se todos os vinhos do pedido tiverem preço */
@@ -135,7 +150,7 @@ function totalPedido(ids){
 }
 function mudar(id, d){
   if(!comprar(id) && d > 0) return;
-  carrinho[id] = Math.max(0, (carrinho[id]||0) + d);
+  carrinho[id] = Math.min(999, Math.max(0, (carrinho[id]||0) + d));
   if(!carrinho[id]) delete carrinho[id];
   guardar("malbe-carrinho", carrinho);
   limparFrete();   /* o peso mudou: a cotação anterior não vale mais */
@@ -147,7 +162,7 @@ function desenharCarrinho(){
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
   $("#contador").textContent = garrafas;
   const totalFinal = total === null ? null : total + (freteEscolhido ? freteEscolhido.valor : 0);
-  $("#total").textContent = totalFinal === null ? "Sob consulta" : brl(totalFinal) + (freteEscolhido ? " com frete" : "");
+  $("#total").textContent = !ids.length ? "—" : totalFinal === null ? "Sob consulta" : brl(totalFinal) + (freteEscolhido ? " com frete" : "");
   $("#enviar").disabled = !ids.length;
   /* pagar online exige que todo item do pedido tenha preço */
   $("#pagar").disabled = !ids.length || total === null;
@@ -159,23 +174,40 @@ function desenharCarrinho(){
 }
 $("#itens").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if(b) mudar(b.dataset.id, +b.dataset.d); });
 
-function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").setAttribute("aria-hidden","false"); $("#fechar-carrinho").focus(); }
-function fechar(){ $("#carrinho").classList.remove("aberto"); $("#fundo").classList.remove("aberto"); $("#carrinho").setAttribute("aria-hidden","true"); }
+function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").removeAttribute("aria-hidden"); $("#carrinho").removeAttribute("inert"); $("#fechar-carrinho").focus(); }
+function fechar(){ $("#carrinho").classList.remove("aberto"); $("#fundo").classList.remove("aberto"); $("#carrinho").setAttribute("aria-hidden","true"); $("#carrinho").setAttribute("inert",""); $("#abrir-carrinho").focus(); }
 $("#abrir-carrinho").addEventListener("click", abrir);
 $("#fechar-carrinho").addEventListener("click", fechar);
 $("#fundo").addEventListener("click", fechar);
-document.addEventListener("keydown", e => { if(e.key==="Escape") fechar(); });
+document.addEventListener("keydown", e => { if(e.key==="Escape" && $("#carrinho").classList.contains("aberto")) fechar(); });
+
+/* o aviso de idade segura o Tab dentro do diálogo enquanto estiver aberto */
+document.addEventListener("keydown", e => {
+  if(e.key !== "Tab" || $("#idade").hidden) return;
+  const focos = [$("#sou-maior"), $("#idade .sair")];
+  const i = focos.indexOf(document.activeElement);
+  e.preventDefault();
+  focos[e.shiftKey ? (i <= 0 ? focos.length - 1 : i - 1) : (i === focos.length - 1 ? 0 : i + 1)].focus();
+});
 
 $("#nome").value = ler("malbe-nome", "");
 $("#telefone").value = ler("malbe-telefone", "");
+/* erro de formulário mostrado dentro do carrinho, junto dos campos */
+function avisoForm(msg, campo){
+  const p = $("#form-erro");
+  p.textContent = msg || "";
+  p.hidden = !msg;
+  if(campo) campo.focus();
+}
 /* nome e WhatsApp são obrigatórios para pagar online; devolve null se faltar */
 function contato(){
+  avisoForm("");
   const nome = $("#nome").value.trim();
   const telefone = $("#telefone").value.trim();
   guardar("malbe-nome", nome); guardar("malbe-telefone", telefone);
-  if(nome.length < 2){ alert("Informe seu nome para continuar."); $("#nome").focus(); return null; }
+  if(nome.length < 2){ avisoForm("Informe seu nome para continuar.", $("#nome")); return null; }
   const digitos = telefone.replace(/\D/g, "");
-  if(digitos.length < 10 || digitos.length > 13){ alert("Informe seu WhatsApp com DDD para combinar a entrega."); $("#telefone").focus(); return null; }
+  if(digitos.length < 10 || digitos.length > 13){ avisoForm("Informe seu WhatsApp com DDD para combinar a entrega.", $("#telefone")); return null; }
   return { nome, telefone };
 }
 $("#enviar").addEventListener("click", () => {
@@ -234,7 +266,7 @@ if(LOJA.pagamento){
     if(r && r.ok && d.url){ location.href = d.url; return; }
     botao.innerHTML = rotulo;
     botao.disabled = false;
-    alert(d.erro || "Não deu para gerar o pagamento agora. Tente de novo ou peça pelo WhatsApp.");
+    avisoForm(d.erro || "Não deu para gerar o pagamento agora. Tente de novo ou peça pelo WhatsApp.");
   });
 }
 
@@ -302,7 +334,7 @@ function enderecoEntrega(){
   const endereco = { rua: pegar("rua"), numero: pegar("numero"), complemento: pegar("complemento"), bairro: pegar("bairro"), cidade: pegar("cidade") };
   guardar("malbe-endereco", endereco);
   for(const [k, rotulo] of [["rua","a rua"],["numero","o número"],["bairro","o bairro"],["cidade","a cidade"]]){
-    if(!endereco[k]){ alert(`Informe ${rotulo} para a entrega.`); $("#"+k).focus(); return null; }
+    if(!endereco[k]){ avisoForm(`Informe ${rotulo} para a entrega.`, $("#"+k)); return null; }
   }
   return endereco;
 }
@@ -335,6 +367,35 @@ fetch("produtos.json", {cache: "no-cache"})
     VINHOS.sort((a, b) => (b.disponivel !== false) - (a.disponivel !== false));
     tipos = ["todos", ...new Set(VINHOS.map(v => v.tipo))];
     desenharFiltros(); desenharGrade(); desenharCarrinho(); desenharDestaque();
+    /* dados estruturados: preço e disponibilidade dos vinhos no Google */
+    const ld = document.createElement("script");
+    ld.type = "application/ld+json";
+    ld.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      itemListElement: VINHOS.map((v, n) => ({
+        "@type": "ListItem",
+        position: n + 1,
+        item: {
+          "@type": "Product",
+          name: v.nome,
+          brand: { "@type": "Brand", name: v.vinicola },
+          description: v.descricao || undefined,
+          image: v.foto ? `https://www.malbevinhos.com.br/${v.foto}` : undefined,
+          offers: v.preco ? {
+            "@type": "Offer",
+            price: v.preco.toFixed(2),
+            priceCurrency: "BRL",
+            availability: v.disponivel !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          } : undefined,
+        },
+      })),
+    });
+    document.head.append(ld);
   })
-  .catch(() => { $("#grade").innerHTML = `<div class="vazio">Não foi possível carregar os vinhos agora. Recarregue a página ou fale com a gente pelo WhatsApp.</div>`; });
+  .catch(() => {
+    $("#destaque").hidden = true;
+    $("#grade").removeAttribute("aria-busy");
+    $("#grade").innerHTML = `<div class="vazio">Não foi possível carregar os vinhos agora. Recarregue a página ou fale com a gente pelo WhatsApp.</div>`;
+  });
 desenharCarrinho();
