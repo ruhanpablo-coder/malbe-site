@@ -525,7 +525,8 @@ const contaGuardar = c => guardar("malbe-conta", c);
 function contaSair(){ try{ localStorage.removeItem("malbe-conta"); }catch(e){} atualizarBotaoConta(); }
 
 function expDoToken(tok){
-  try{ return JSON.parse(atob(tok.split(".")[1])).exp * 1000; }catch(e){ return 0; }
+  // JWT usa base64url: sem o replace o atob estoura e todo tokenConta viraria refresh
+  try{ return JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; }catch(e){ return 0; }
 }
 
 async function apiConta(corpo, token){

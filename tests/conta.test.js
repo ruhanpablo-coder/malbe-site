@@ -10,12 +10,14 @@ const ENV = {
   SUPABASE_ANON_KEY: 'anon',
 };
 
-function reqFalso(corpo, { token, metodo = 'POST' } = {}) {
+let ipTeste = 0;
+function reqFalso(corpo, { token, metodo = 'POST', ip } = {}) {
   return {
     method: metodo,
     headers: {
       origin: 'https://www.malbevinhos.com.br',
       'content-type': 'application/json',
+      'x-forwarded-for': ip || `10.0.0.${++ipTeste}`,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
     body: corpo,
@@ -82,16 +84,30 @@ test('entrar com e-mail usa grant_type=password', async t => {
   assert.equal(JSON.parse(chamadas[0].opcoes.body).email, 'a@b.com');
 });
 
-test('entrar com WhatsApp resolve o e-mail pelo admin antes do token', async t => {
+test('entrar com WhatsApp resolve a conta pelo vínculo no banco, nunca por metadata', async t => {
   const chamadas = fetchFalso(t, [
-    ['/auth/v1/admin/users', { status: 200, corpo: { users: [{ id: 'U1', email: 'ana@b.com', user_metadata: { whatsapp: '18998154368' } }] } }],
+    ['/rest/v1/rpc/conta_por_whatsapp', { status: 200, corpo: 'U1' }],
+    ['/auth/v1/admin/users/U1', { status: 200, corpo: { id: 'U1', email: 'ana@b.com' } }],
     ['grant_type=password', { status: 200, corpo: { access_token: 'tok', refresh_token: 'ref', user: { id: 'U1', user_metadata: {} } } }],
   ]);
   const res = resFalso();
   await handler(reqFalso({ acao: 'entrar', login: '55 (18) 99815-4368', senha: 'segredo123' }), res, ENV);
   assert.equal(res.codigo, 200);
+  const rpc = chamadas.find(c => c.url.includes('conta_por_whatsapp'));
+  assert.equal(JSON.parse(rpc.opcoes.body).p_whatsapp, '18998154368');
+  assert.ok(!chamadas.some(c => /admin\/users(\?|$)/.test(c.url)), 'não pode listar todos os usuários');
   const token = chamadas.find(c => c.url.includes('grant_type=password'));
   assert.equal(JSON.parse(token.opcoes.body).email, 'ana@b.com');
+});
+
+test('entrar com WhatsApp sem vínculo responde 401 sem tentar senha', async t => {
+  const chamadas = fetchFalso(t, [
+    ['/rest/v1/rpc/conta_por_whatsapp', { status: 200, corpo: null }],
+  ]);
+  const res = resFalso();
+  await handler(reqFalso({ acao: 'entrar', login: '18 99999-9999', senha: 'segredo123' }), res, ENV);
+  assert.equal(res.codigo, 401);
+  assert.ok(!chamadas.some(c => c.url.includes('grant_type=password')));
 });
 
 test('entrar com credencial errada responde 401 com mensagem única', async t => {
@@ -117,16 +133,52 @@ test('perfil sem Bearer responde 401', async t => {
   assert.equal(chamadas.filter(c => c.url.includes('/rest/')).length, 0);
 });
 
-test('perfil com Bearer devolve nome do metadata e endereço da RPC', async t => {
-  fetchFalso(t, [
-    ['/auth/v1/user', { status: 200, corpo: { id: 'U1', email: 'a@b.com', user_metadata: { nome: 'Ana', whatsapp: '18998154368' } } }],
-    ['/rest/v1/rpc/endereco_da_conta', { status: 200, corpo: { cidade: 'Dracena' } }],
+test('perfil lê SÓ o user_metadata: nada do banco (anti-sequestro)', async t => {
+  const chamadas = fetchFalso(t, [
+    ['/auth/v1/user', { status: 200, corpo: { id: 'U1', email: 'a@b.com', user_metadata: { nome: 'Ana', whatsapp: '18998154368', endereco: { cidade: 'Dracena' } } } }],
   ]);
   const res = resFalso();
   await handler(reqFalso({ acao: 'perfil' }, { token: 'tok' }), res, ENV);
   assert.equal(res.codigo, 200);
   assert.equal(res.corpo.nome, 'Ana');
   assert.equal(res.corpo.endereco.cidade, 'Dracena');
+  assert.equal(chamadas.filter(c => c.url.includes('/rest/')).length, 0, 'perfil não pode tocar o banco');
+});
+
+test('salvar_endereco grava no metadata (admin PUT) e espelha no cliente vinculado', async t => {
+  const chamadas = fetchFalso(t, [
+    ['/auth/v1/user', { status: 200, corpo: { id: 'U1', user_metadata: {} } }],
+  ]);
+  const res = resFalso();
+  await handler(reqFalso({ acao: 'salvar_endereco', endereco: { rua: 'Rua T', numero: '1', complemento: '', bairro: 'B', cidade: 'C', cep: '16000-000' } }, { token: 'tok' }), res, ENV);
+  assert.equal(res.codigo, 200);
+  const put = chamadas.find(c => (c.opcoes.method || 'GET') === 'PUT' && c.url.includes('/auth/v1/admin/users/U1'));
+  assert.ok(put, 'faltou PUT admin para gravar o endereço no metadata');
+  assert.equal(JSON.parse(put.opcoes.body).user_metadata.endereco.rua, 'Rua T');
+  const rpc = chamadas.find(c => c.url.includes('salvar_endereco_conta'));
+  assert.equal(JSON.parse(rpc.opcoes.body).p_user, 'U1');
+});
+
+test('cadastrar com autoconfirm desligado (id no topo da resposta) ainda vincula', async t => {
+  const chamadas = fetchFalso(t, [
+    ['/auth/v1/signup', { status: 200, corpo: { id: 'U7', email: 'a@b.com' } }],
+    ['/rest/v1/rpc/vincular_conta_site', { status: 200, corpo: { cliente_id: 'C9', vinculado: false } }],
+  ]);
+  const res = resFalso();
+  await handler(reqFalso({ acao: 'cadastrar', nome: 'Ana', whatsapp: '18999990000', email: 'a@b.com', senha: 'segredo123' }), res, ENV);
+  assert.equal(res.codigo, 200);
+  assert.ok(chamadas.some(c => c.url.includes('vincular_conta_site')));
+});
+
+test('mesmo IP além do limite responde 429', async t => {
+  fetchFalso(t, [['/auth/v1/recover', { status: 200, corpo: {} }]]);
+  let ultimo = null;
+  for (let i = 0; i < 11; i++) {
+    const res = resFalso();
+    await handler(reqFalso({ acao: 'recuperar', email: 'a@b.com' }, { ip: '10.9.9.9' }), res, ENV);
+    ultimo = res;
+  }
+  assert.equal(ultimo.codigo, 429);
 });
 
 test('redefinir troca a senha com o token de recuperação (PUT no GoTrue)', async t => {

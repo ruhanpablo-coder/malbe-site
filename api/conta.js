@@ -30,22 +30,37 @@ async function gotrue(caminho, corpo, env, cab) {
   return { ok: r.ok, status: r.status, dados };
 }
 
-/* Procura a conta pelo WhatsApp normalizado no admin (paginado; base pequena). */
+/* Login por WhatsApp: a conta vem de clientes.auth_user_id (coluna que só a
+   service role escreve), NUNCA de user_metadata, que o próprio usuário edita
+   no GoTrue — senão registrar o número de outra pessoa sequestraria o login. */
 async function emailPorWhatsapp(zap, env) {
+  const r = await rpc("conta_por_whatsapp", { p_whatsapp: zap }, env);
+  const userId = r.ok ? r.dados : null;
+  if (!userId || typeof userId !== "string") return null;
   const cab = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` };
-  for (let pagina = 1; pagina <= 20; pagina++) {
-    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?page=${pagina}&per_page=200`, { headers: cab });
-    if (!r.ok) return null;
-    const dados = await r.json().catch(() => null);
-    const usuarios = dados?.users || [];
-    const achado = usuarios.find(u => normalizarWhatsapp(u.user_metadata?.whatsapp) === zap);
-    if (achado) return achado.email || null;
-    if (usuarios.length < 200) return null;
-  }
-  return null;
+  const u = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, { headers: cab });
+  if (!u.ok) return null;
+  const dados = await u.json().catch(() => null);
+  return dados?.email || null;
 }
 
 const ERRO_LOGIN = "E-mail, WhatsApp ou senha incorretos.";
+
+/* Limite por IP em memória: o GoTrue vê só o IP da Vercel, então um abusador
+   esgotaria a cota de todos (inclusive os e-mails de reset dos sócios). */
+const RITMO_LIMITE = 10;
+const RITMO_JANELA_MS = 60 * 60 * 1000;
+const ritmo = new Map();
+function estourouRitmo(req) {
+  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "sem-ip";
+  const agora = Date.now();
+  const atual = ritmo.get(ip);
+  const vivo = atual && agora - atual.inicio < RITMO_JANELA_MS ? atual : { inicio: agora, usos: 0 };
+  vivo.usos += 1;
+  ritmo.set(ip, vivo);
+  if (ritmo.size > 10000) ritmo.clear();
+  return vivo.usos > RITMO_LIMITE;
+}
 
 async function handler(req, res, env = process.env) {
   if (aplicarCors(req, res)) return;
@@ -55,6 +70,9 @@ async function handler(req, res, env = process.env) {
   }
   const corpo = (req.body && typeof req.body === "object") ? req.body : {};
   const acao = corpo.acao;
+  if (["cadastrar", "entrar", "recuperar", "redefinir"].includes(acao) && estourouRitmo(req)) {
+    return res.status(429).json({ erro: "Muitas tentativas. Espere um pouco e tente de novo." });
+  }
 
   if (acao === "cadastrar") {
     const nome = String(corpo.nome || "").trim();
@@ -70,7 +88,7 @@ async function handler(req, res, env = process.env) {
       const ja = /already|registered/i.test(JSON.stringify(r.dados || {}));
       return res.status(400).json({ erro: ja ? "Já existe uma conta com esse e-mail. Use Entrar ou Esqueci a senha." : "Não foi possível criar a conta agora." });
     }
-    const userId = r.dados?.user?.id;
+    const userId = r.dados?.user?.id || r.dados?.id;
     if (userId) await rpc("vincular_conta_site", { p_user: userId, p_nome: nome, p_whatsapp: zap }, env);
     return res.status(200).json({ access_token: r.dados?.access_token || null, refresh_token: r.dados?.refresh_token || null, nome });
   }
@@ -111,12 +129,14 @@ async function handler(req, res, env = process.env) {
   if (!usuario) return res.status(401).json({ erro: "Entre na sua conta." });
 
   if (acao === "perfil") {
-    const endereco = await rpc("endereco_da_conta", { p_user: usuario.id }, env);
+    // Anti-sequestro: SÓ o que a própria conta gravou (user_metadata). Nunca
+    // dados do cliente vinculado no gestão — vincular por número não pode
+    // vazar o endereço pré-existente de um cliente real.
     return res.status(200).json({
       nome: usuario.user_metadata?.nome || "",
       whatsapp: usuario.user_metadata?.whatsapp || "",
       email: usuario.email || "",
-      endereco: endereco.ok ? (endereco.dados || {}) : {},
+      endereco: (usuario.user_metadata?.endereco && typeof usuario.user_metadata.endereco === "object") ? usuario.user_metadata.endereco : {},
     });
   }
 
@@ -135,8 +155,14 @@ async function handler(req, res, env = process.env) {
   if (acao === "salvar_endereco") {
     const e = (corpo.endereco && typeof corpo.endereco === "object") ? corpo.endereco : {};
     const limpo = Object.fromEntries(["rua", "numero", "complemento", "bairro", "cidade", "cep"].map(c => [c, String(e[c] || "").slice(0, 120)]));
-    const r = await rpc("salvar_endereco_conta", { p_user: usuario.id, p: limpo }, env);
-    if (!r.ok) return res.status(500).json({ erro: "Não foi possível salvar o endereço." });
+    // O metadata é a fonte do perfil; o cliente vinculado só recebe o espelho.
+    const put = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${usuario.id}`, {
+      method: "PUT",
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ user_metadata: { ...usuario.user_metadata, endereco: limpo } }),
+    }).catch(() => null);
+    if (!put || !put.ok) return res.status(500).json({ erro: "Não foi possível salvar o endereço." });
+    await rpc("salvar_endereco_conta", { p_user: usuario.id, p: limpo }, env);
     return res.status(200).json({ ok: true });
   }
 
