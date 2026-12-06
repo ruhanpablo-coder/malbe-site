@@ -88,6 +88,15 @@ footer .logo-rodape{width:210px;height:auto;margin:-6px 0 14px -6px}
 .btn-carrinho{margin-left:8px;min-height:44px;display:flex;align-items:center;gap:8px;background:var(--bordo);border:0;color:var(--branco);border-radius:999px;padding:10px 16px 10px 14px;font-weight:500;transition:background .15s}
 .btn-carrinho:hover{background:var(--bordo-escuro)}
 .btn-carrinho svg{width:20px;height:20px}
+.btn-conta{background:transparent;border:1px solid var(--bordo);color:var(--bordo)}
+.btn-conta:hover{background:var(--bordo);color:var(--branco)}
+#conta .acao{width:100%;border:0;border-radius:6px;padding:12px;font:inherit;font-weight:600;background:var(--bordo);color:var(--branco);margin:4px 0 10px;cursor:pointer}
+#conta .acao[disabled]{opacity:.6}
+#conta .link-conta{display:block;background:none;border:0;padding:6px 0;font:inherit;color:var(--bordo);text-decoration:underline;cursor:pointer}
+#conta .pedido-conta{border:1px solid var(--linha);border-radius:8px;padding:12px;margin-bottom:10px;font-size:14px}
+#conta .pedido-conta b{display:block;margin-bottom:4px}
+#conta .erro-conta{color:#a33;font-size:14px;margin:0 0 10px}
+#conta .ok-conta{color:#2a6f3f;font-size:14px;margin:0 0 10px}
 .contador{background:var(--branco);color:var(--bordo);font-weight:600;font-size:12px;min-width:20px;height:20px;border-radius:10px;display:inline-grid;place-items:center;padding:0 6px}
 
 /* abertura: o argumento de compra, a garrafa do dia e a prova, sobre o traço dos Andes */
@@ -355,6 +364,10 @@ aside.carrinho.aberto{transform:none}
       <a href="#como-pedir">Como pedir</a>
       <a class="wa-topo" id="wa-topo" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.5.3-.5.9-1.6.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.5 5.6 4.9 2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4Z"/></svg>WhatsApp</a>
     </nav>
+    <button class="btn-carrinho btn-conta" id="abrir-conta" aria-label="Minha conta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0"/></svg>
+      <span class="rotulo" id="conta-rotulo">Entrar</span>
+    </button>
     <button class="btn-carrinho" id="abrir-carrinho" aria-label="Abrir carrinho">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
       <span class="rotulo">Carrinho</span>
@@ -540,6 +553,14 @@ aside.carrinho.aberto{transform:none}
     </button>
     <p class="obs">O pedido só é confirmado depois que a gente responder com o estoque e a entrega.</p>
   </footer>
+</aside>
+
+<aside class="carrinho" id="conta" aria-label="Minha conta" aria-hidden="true" inert>
+  <header>
+    <h2 id="conta-titulo">Minha conta</h2>
+    <button class="fechar" id="fechar-conta" aria-label="Fechar">×</button>
+  </header>
+  <div class="itens" id="conta-corpo"></div>
 </aside>
 
 <script src="js/site.js"></script>

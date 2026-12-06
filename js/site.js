@@ -329,9 +329,11 @@ if(LOJA.pagamento){
     }
     botao.disabled = true;
     botao.textContent = "Gerando pagamento…";
+    /* logado, o pedido ganha dono (Meus pedidos); tokenConta é declarado abaixo (função içada) */
+    const tokenPagamento = typeof tokenConta === "function" ? await tokenConta().catch(() => null) : null;
     const r = await fetch(LOJA.pagamento, {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
+      headers: {"Content-Type": "application/json", ...(tokenPagamento ? { Authorization: "Bearer " + tokenPagamento } : {})},
       body: JSON.stringify(corpo),
     }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
@@ -513,3 +515,229 @@ fetch("produtos.json", {cache: "no-cache"})
   });
 desenharCarrinho();
 registrarAcesso("pageview");
+
+/* ===== Conta do cliente ===== */
+const CONTA_URL = "https://malbe-site.vercel.app/api/conta";
+const PEDIDOS_URL = "https://malbe-site.vercel.app/api/meus-pedidos";
+
+const contaLer = () => ler("malbe-conta", null);
+const contaGuardar = c => guardar("malbe-conta", c);
+function contaSair(){ try{ localStorage.removeItem("malbe-conta"); }catch(e){} atualizarBotaoConta(); }
+
+function expDoToken(tok){
+  try{ return JSON.parse(atob(tok.split(".")[1])).exp * 1000; }catch(e){ return 0; }
+}
+
+async function apiConta(corpo, token){
+  const r = await fetch(CONTA_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+    body: JSON.stringify(corpo),
+  }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  return { ok: !!r && r.ok, status: r ? r.status : 0, dados: d };
+}
+
+function guardarSessaoConta(d){
+  contaGuardar({ access_token: d.access_token, refresh_token: d.refresh_token, nome: d.nome || "", expira_em: expDoToken(d.access_token || "") });
+  atualizarBotaoConta();
+}
+
+/* token válido, renovando quando falta pouco; null = deslogado */
+async function tokenConta(){
+  const c = contaLer();
+  if(!c || !c.access_token) return null;
+  if(Date.now() < (c.expira_em || 0) - 5 * 60 * 1000) return c.access_token;
+  const r = await apiConta({ acao: "renovar", refresh_token: c.refresh_token });
+  if(!r.ok){ contaSair(); return null; }
+  guardarSessaoConta(r.dados);
+  return r.dados.access_token;
+}
+
+function atualizarBotaoConta(){
+  const c = contaLer();
+  const rotulo = $("#conta-rotulo");
+  if(rotulo) rotulo.textContent = c && c.nome ? c.nome.split(" ")[0] : "Entrar";
+}
+
+function abrirConta(tela){
+  $("#conta").classList.add("aberto"); $("#fundo").classList.add("aberto");
+  $("#conta").removeAttribute("inert"); $("#conta").setAttribute("aria-hidden", "false");
+  desenharConta(tela || (contaLer() ? "menu" : "entrar"));
+}
+function fecharConta(){
+  $("#conta").classList.remove("aberto");
+  $("#conta").setAttribute("aria-hidden", "true"); $("#conta").setAttribute("inert", "");
+  if(!$("#carrinho").classList.contains("aberto")) $("#fundo").classList.remove("aberto");
+}
+
+const campoConta = (id, rotulo, extra) => `<label for="${id}">${rotulo}</label><input id="${id}" ${extra || ""}>`;
+
+function desenharConta(tela){
+  const corpo = $("#conta-corpo");
+  const titulo = $("#conta-titulo");
+  if(tela === "entrar"){
+    titulo.textContent = "Entrar";
+    corpo.innerHTML = `
+      ${campoConta("conta-login", "E-mail ou WhatsApp", 'autocomplete="username"')}
+      ${campoConta("conta-senha", "Senha", 'type="password" autocomplete="current-password"')}
+      <p class="erro-conta" id="conta-erro" hidden></p>
+      <button class="acao" id="conta-entrar">Entrar</button>
+      <button class="link-conta" data-tela="cadastrar">Criar conta</button>
+      <button class="link-conta" data-tela="esqueci">Esqueci a senha</button>`;
+    $("#conta-entrar").addEventListener("click", entrarConta);
+  } else if(tela === "cadastrar"){
+    titulo.textContent = "Criar conta";
+    corpo.innerHTML = `
+      ${campoConta("conta-nome", "Seu nome", 'autocomplete="name"')}
+      ${campoConta("conta-zap", "Seu WhatsApp", 'type="tel" inputmode="numeric" placeholder="(18) 99999-0000"')}
+      ${campoConta("conta-email", "Seu e-mail", 'type="email" autocomplete="email" placeholder="para recuperar a senha"')}
+      ${campoConta("conta-senha", "Senha (mínimo 8)", 'type="password" autocomplete="new-password"')}
+      <p class="erro-conta" id="conta-erro" hidden></p>
+      <button class="acao" id="conta-cadastrar">Criar conta</button>
+      <button class="link-conta" data-tela="entrar">Já tenho conta</button>`;
+    $("#conta-cadastrar").addEventListener("click", cadastrarConta);
+  } else if(tela === "esqueci"){
+    titulo.textContent = "Recuperar senha";
+    corpo.innerHTML = `
+      ${campoConta("conta-email", "Seu e-mail de cadastro", 'type="email" autocomplete="email"')}
+      <p class="ok-conta" id="conta-ok" hidden></p>
+      <button class="acao" id="conta-recuperar">Enviar link por e-mail</button>
+      <button class="link-conta" data-tela="entrar">Voltar</button>`;
+    $("#conta-recuperar").addEventListener("click", async () => {
+      await apiConta({ acao: "recuperar", email: $("#conta-email").value.trim() });
+      const ok = $("#conta-ok"); ok.hidden = false;
+      ok.textContent = "Se esse e-mail tiver cadastro, o link de redefinição chega em instantes.";
+    });
+  } else if(tela === "redefinir"){
+    titulo.textContent = "Nova senha";
+    corpo.innerHTML = `
+      ${campoConta("conta-senha", "Nova senha (mínimo 8)", 'type="password" autocomplete="new-password"')}
+      <p class="erro-conta" id="conta-erro" hidden></p>
+      <button class="acao" id="conta-redefinir">Salvar nova senha</button>`;
+    $("#conta-redefinir").addEventListener("click", async () => {
+      const r = await apiConta({ acao: "redefinir", senha: $("#conta-senha").value }, tokenRecuperacao);
+      if(r.ok){ desenharConta("entrar"); $("#conta-titulo").textContent = "Senha trocada — entre de novo"; }
+      else erroConta(r.dados.erro || "Link expirado. Peça a recuperação de novo.");
+    });
+  } else if(tela === "dados"){
+    titulo.textContent = "Meus dados";
+    corpo.innerHTML = `<p class="erro-conta" id="conta-erro" hidden></p><p>Carregando…</p>`;
+    (async () => {
+      const token = await tokenConta(); if(!token) return desenharConta("entrar");
+      const r = await apiConta({ acao: "perfil" }, token);
+      const e = (r.dados && r.dados.endereco) || {};
+      corpo.innerHTML = `
+        ${campoConta("conta-rua", "Rua")}${campoConta("conta-numero", "Número")}
+        ${campoConta("conta-complemento", "Complemento")}${campoConta("conta-bairro", "Bairro")}
+        ${campoConta("conta-cidade", "Cidade")}${campoConta("conta-cep", "CEP", 'inputmode="numeric"')}
+        <p class="erro-conta" id="conta-erro" hidden></p><p class="ok-conta" id="conta-ok" hidden></p>
+        <button class="acao" id="conta-salvar">Salvar endereço</button>
+        <button class="link-conta" data-tela="menu">Voltar</button>`;
+      for(const k of ["rua","numero","complemento","bairro","cidade","cep"]) $("#conta-" + k).value = e[k] || "";
+      $("#conta-salvar").addEventListener("click", async () => {
+        const endereco = Object.fromEntries(["rua","numero","complemento","bairro","cidade","cep"].map(k => [k, $("#conta-" + k).value.trim()]));
+        const t = await tokenConta(); if(!t) return desenharConta("entrar");
+        const s = await apiConta({ acao: "salvar_endereco", endereco }, t);
+        if(s.ok){ const ok = $("#conta-ok"); ok.hidden = false; ok.textContent = "Endereço salvo."; }
+        else erroConta("Não foi possível salvar agora.");
+      });
+    })();
+  } else if(tela === "pedidos"){
+    titulo.textContent = "Meus pedidos";
+    corpo.innerHTML = `<p>Carregando…</p>`;
+    (async () => {
+      const token = await tokenConta(); if(!token) return desenharConta("entrar");
+      const r = await fetch(PEDIDOS_URL, { headers: { Authorization: "Bearer " + token } }).catch(() => null);
+      const d = r ? await r.json().catch(() => ({})) : {};
+      const pedidos = d.pedidos || [];
+      corpo.innerHTML = (pedidos.length ? pedidos.map(p => `
+        <div class="pedido-conta">
+          <b>${esc(new Date(p.criado_em).toLocaleDateString("pt-BR"))} · ${brl((p.total_centavos || 0) / 100)}</b>
+          ${(p.itens || []).map(i => `${i.quantidade}× ${esc(i.nome)}`).join("<br>")}
+          <div style="margin-top:8px">
+            ${p.pagamento_status === "pago" ? "✅ pago" : p.pagamento_status === "aguardando_pagamento" && p.checkout_url ? `<a href="${esc(p.checkout_url)}">Pagar agora</a>` : esc(p.pagamento_status || p.status || "")}
+            <button class="link-conta" data-repetir='${esc(JSON.stringify((p.itens || []).filter(i => i.slug).map(i => ({ slug: i.slug, quantidade: i.quantidade }))))}'>Repetir pedido</button>
+          </div>
+        </div>`).join("") : `<p>Nenhum pedido feito com a sua conta ainda.</p>`)
+        + `<button class="link-conta" data-tela="menu">Voltar</button>`;
+    })();
+  } else {
+    const c = contaLer() || {};
+    titulo.textContent = "Minha conta";
+    corpo.innerHTML = `
+      <p>Olá, <b>${esc(c.nome || "")}</b>!</p>
+      <button class="acao" data-tela="pedidos">Meus pedidos</button>
+      <button class="acao" data-tela="dados">Meus dados</button>
+      <button class="link-conta" id="conta-sair">Sair</button>`;
+    $("#conta-sair").addEventListener("click", () => { contaSair(); fecharConta(); });
+  }
+}
+
+function erroConta(msg){ const e = $("#conta-erro"); if(e){ e.hidden = false; e.textContent = msg; } }
+
+async function entrarConta(){
+  const b = $("#conta-entrar"); b.disabled = true;
+  const r = await apiConta({ acao: "entrar", login: $("#conta-login").value.trim(), senha: $("#conta-senha").value });
+  b.disabled = false;
+  if(!r.ok) return erroConta(r.dados.erro || "Não deu para entrar agora.");
+  guardarSessaoConta(r.dados);
+  preencherCheckoutDaConta();
+  desenharConta("menu");
+}
+
+async function cadastrarConta(){
+  const b = $("#conta-cadastrar"); b.disabled = true;
+  const r = await apiConta({ acao: "cadastrar", nome: $("#conta-nome").value.trim(), whatsapp: $("#conta-zap").value, email: $("#conta-email").value.trim(), senha: $("#conta-senha").value });
+  b.disabled = false;
+  if(!r.ok) return erroConta(r.dados.erro || "Não deu para criar a conta agora.");
+  guardarSessaoConta(r.dados);
+  preencherCheckoutDaConta();
+  desenharConta("menu");
+}
+
+/* checkout pré-preenchido com os dados da própria conta */
+async function preencherCheckoutDaConta(){
+  const token = await tokenConta(); if(!token) return;
+  const r = await apiConta({ acao: "perfil" }, token);
+  if(!r.ok) return;
+  if(r.dados.nome && !$("#nome").value) $("#nome").value = r.dados.nome;
+  if(r.dados.whatsapp && !$("#telefone").value) $("#telefone").value = r.dados.whatsapp;
+  const e = r.dados.endereco || {};
+  for(const k of ["rua","numero","complemento","bairro","cidade"]){
+    const campo = document.getElementById(k);
+    if(campo && !campo.value && e[k]) campo.value = e[k];
+  }
+  const cep = $("#cep"); if(cep && !cep.value && e.cep) cep.value = e.cep;
+}
+
+/* repetir pedido: enche o carrinho com os mesmos itens */
+$("#conta-corpo").addEventListener("click", e => {
+  const t = e.target.closest("[data-tela]");
+  if(t){ desenharConta(t.dataset.tela); return; }
+  const rep = e.target.closest("[data-repetir]");
+  if(rep){
+    try{
+      for(const item of JSON.parse(rep.dataset.repetir)){
+        if(VINHOS.some(v => v.id === item.slug)) carrinho[item.slug] = (carrinho[item.slug] || 0) + item.quantidade;
+      }
+      guardar("malbe-carrinho", carrinho);
+      desenharCarrinho(); desenharGrade();
+      fecharConta(); abrir();
+    }catch(err){ /* itens antigos fora do catálogo */ }
+  }
+});
+
+$("#abrir-conta").addEventListener("click", () => abrirConta());
+$("#fechar-conta").addEventListener("click", fecharConta);
+$("#fundo").addEventListener("click", fecharConta);
+
+/* link do e-mail de recuperação: #access_token=...&type=recovery */
+let tokenRecuperacao = null;
+if(location.hash.includes("type=recovery")){
+  const m = location.hash.match(/access_token=([^&]+)/);
+  if(m){ tokenRecuperacao = m[1]; history.replaceState(null, "", location.pathname); abrirConta("redefinir"); }
+}
+
+atualizarBotaoConta();
+if(contaLer()) preencherCheckoutDaConta();

@@ -128,3 +128,22 @@ test('perfil com Bearer devolve nome do metadata e endereço da RPC', async t =>
   assert.equal(res.corpo.nome, 'Ana');
   assert.equal(res.corpo.endereco.cidade, 'Dracena');
 });
+
+test('redefinir troca a senha com o token de recuperação (PUT no GoTrue)', async t => {
+  const chamadas = fetchFalso(t, [
+    ['/auth/v1/user', { status: 200, corpo: { id: 'U1', user_metadata: {} } }],
+  ]);
+  const res = resFalso();
+  await handler(reqFalso({ acao: 'redefinir', senha: 'novasenha1' }, { token: 'tok-recovery' }), res, ENV);
+  assert.equal(res.codigo, 200);
+  const put = chamadas.find(c => (c.opcoes.method || 'GET') === 'PUT' && c.url.includes('/auth/v1/user'));
+  assert.ok(put, 'faltou PUT /auth/v1/user');
+  assert.equal(JSON.parse(put.opcoes.body).password, 'novasenha1');
+});
+
+test('redefinir com senha curta responde 400', async t => {
+  fetchFalso(t, [['/auth/v1/user', { status: 200, corpo: { id: 'U1' } }]]);
+  const res = resFalso();
+  await handler(reqFalso({ acao: 'redefinir', senha: 'curta' }, { token: 'tok' }), res, ENV);
+  assert.equal(res.codigo, 400);
+});

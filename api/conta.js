@@ -120,6 +120,18 @@ async function handler(req, res, env = process.env) {
     });
   }
 
+  if (acao === "redefinir") {
+    const senha = String(corpo.senha || "");
+    if (senha.length < SENHA_MINIMA) return res.status(400).json({ erro: `A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.` });
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      method: "PUT",
+      headers: { ...cabecalhosAnon(env), Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ password: senha }),
+    });
+    if (!r.ok) return res.status(400).json({ erro: "Link expirado. Peça a recuperação de novo." });
+    return res.status(200).json({ ok: true });
+  }
+
   if (acao === "salvar_endereco") {
     const e = (corpo.endereco && typeof corpo.endereco === "object") ? corpo.endereco : {};
     const limpo = Object.fromEntries(["rua", "numero", "complemento", "bairro", "cidade", "cep"].map(c => [c, String(e[c] || "").slice(0, 120)]));
