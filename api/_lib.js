@@ -55,8 +55,8 @@ function aplicarCors(req, res) {
     res.setHeader("Access-Control-Allow-Origin", origem);
     res.setHeader("Vary", "Origin");
   }
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   if (req.method === "OPTIONS") {
     res.status(204).end();
     return true;
@@ -133,4 +133,17 @@ async function cotarFrete(cepDestino, itens, env) {
   return { ok: true, opcoes };
 }
 
-module.exports = { rpc, logIntegracao, aplicarCors, SITE, baseFuncoes, cotarFrete };
+/* Valida o JWT do cliente no GoTrue. Devolve o usuário ou null. */
+async function usuarioDoToken(token, env) {
+  if (!token) return null;
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    return u && u.id ? u : null;
+  } catch (e) { return null; }
+}
+
+module.exports = { rpc, logIntegracao, aplicarCors, SITE, baseFuncoes, cotarFrete, usuarioDoToken };
