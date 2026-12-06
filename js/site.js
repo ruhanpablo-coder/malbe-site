@@ -110,6 +110,15 @@ const fotoTipo = t => {
   return ((c.find(v => v.disponivel !== false && v.id !== destacado) || c.find(v => v.id !== destacado) || c.find(v => v.disponivel !== false) || c[0]) || {}).foto;
 };
 /* "Todos" junta uma garrafa de cada tipo (até três) */
+/* marca a linha quando ela transborda, para o desvanecido da borda aparecer */
+function medirRolagem(){
+  const el = $("#filtros");
+  const rola = el.scrollWidth - el.clientWidth > 4;
+  el.classList.toggle("rolavel", rola);
+  el.classList.toggle("no-fim", rola && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+}
+$("#filtros").addEventListener("scroll", medirRolagem, {passive: true});
+addEventListener("resize", medirRolagem);
 function desenharFiltros(){
   $("#filtros").removeAttribute("aria-busy");
   $("#filtros").hidden = false;
@@ -118,6 +127,7 @@ function desenharFiltros(){
     const img = fotos.length ? fotos.map(f => `<img src="${esc(variante(f, "mini"))}" alt="" loading="lazy" decoding="async">`).join("") : `<img class="selo" src="img/marca/simbolo.png" alt="">`;
     return `<button class="filtro" data-t="${esc(t)}" aria-pressed="${t===filtro}"><span class="circulo${fotos.length > 1 ? " trio" : ""}">${img}</span>${esc(nomeFiltro(t))}</button>`;
   }).join("");
+  medirRolagem();
 }
 
 /* vinho em destaque no topo: o marcado no gestão (destaque no produtos.json), senão a configuração, senão o primeiro disponível com foto */
@@ -143,7 +153,7 @@ function desenharDestaque(){
 }
 $("#destaque").addEventListener("click", e => {
   const b = e.target.closest(".add");
-  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
+  if(b){ adicionar(b.dataset.id); return; }
   const d = e.target.closest(".desc");
   if(d) d.classList.toggle("aberta");
 });
@@ -206,7 +216,7 @@ $("#grade").addEventListener("click", e => {
   const r = e.target.closest("[data-recarregar]");
   if(r){ location.reload(); return; }
   const b = e.target.closest(".add");
-  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
+  if(b){ adicionar(b.dataset.id); return; }
   const d = e.target.closest(".desc");
   if(d) d.classList.toggle("aberta");
 });
@@ -226,6 +236,15 @@ function mudar(id, d){
   guardar("malbe-carrinho", carrinho);
   limparFrete();   /* o peso mudou: a cotação anterior não vale mais */
   desenharCarrinho(); desenharGrade(); desenharDestaque();
+}
+/* abre o carrinho só na primeira garrafa: quem monta um pedido maior não precisa
+   fechar o painel entre um clique e outro — o contador do topo e o próprio botão
+   ("No carrinho (2)") já confirmam que entrou */
+function adicionar(id){
+  const primeira = !Object.keys(carrinho).length;
+  registrarAcesso("carrinho", { vinho_id: id });
+  mudar(id, 1);
+  if(primeira) abrir();
 }
 function desenharCarrinho(){
   const ids = Object.keys(carrinho).filter(comprar);

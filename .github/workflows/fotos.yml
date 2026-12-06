@@ -25,6 +25,10 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/baixar-fotos.mjs
+      # versões leves (img/mini e img/m) das fotos novas; se falhar, o site usa o original
+      - name: Versões leves das fotos
+        continue-on-error: true
+        run: npm i --no-save sharp && node scripts/variantes.mjs
       - name: Salvar se mudou
         run: |
           git config user.name "robô das fotos"

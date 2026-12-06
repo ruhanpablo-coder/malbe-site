@@ -2,6 +2,7 @@
   "name": "malbe-site",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "variantes": "npm i --no-save sharp && node scripts/variantes.mjs"
   }
 }
