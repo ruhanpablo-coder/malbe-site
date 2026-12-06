@@ -12,10 +12,13 @@ const RAIZ = new URL("../img/", import.meta.url).pathname;
 const TAMANHOS = [["mini", 180], ["m", 460]];
 const EXTENSOES = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 
+// PNG sem paleta: reduzir para 256 cores economizava só ~47 KB no catálogo inteiro
+// e deixava artefato visível em rótulos com degradê (gran-cordero, saint-felicien).
+// A única perda aqui é o redimensionamento, que o navegador faria de todo jeito.
 const comprimir = (img, ext) =>
-  ext === ".png" ? img.png({ palette: true, quality: 82, effort: 8 })
-  : ext === ".webp" ? img.webp({ quality: 82 })
-  : img.jpeg({ quality: 80, mozjpeg: true });
+  ext === ".png" ? img.png({ compressionLevel: 9, effort: 10 })
+  : ext === ".webp" ? img.webp({ quality: 90 })
+  : img.jpeg({ quality: 88, mozjpeg: true });
 
 const bytes = async p => { try { return (await stat(p)).size; } catch { return 0; } };
 const nascimento = async p => { try { return (await stat(p)).mtimeMs; } catch { return 0; } };
