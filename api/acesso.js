@@ -52,9 +52,22 @@ function decodificar(valor) {
   try { return valor ? decodeURIComponent(valor) : null; } catch (e) { return valor || null; }
 }
 
+/* O beacon manda text/plain (tipo safelisted: sem preflight de CORS); o corpo
+   chega string e é JSON do mesmo jeito. Inválido devolve null. */
+function lerCorpo(req) {
+  const bruto = req.body;
+  if (bruto && typeof bruto === "object") return bruto;
+  if (typeof bruto === "string") {
+    try { return JSON.parse(bruto); } catch (e) { return null; }
+  }
+  return null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function montarLinha(req, env, agora = new Date()) {
   const h = req.headers || {};
-  const corpo = req.body && typeof req.body === "object" ? req.body : {};
+  const corpo = lerCorpo(req) || {};
   const ua = h["user-agent"] || "";
   const ip = String(h["x-forwarded-for"] || "").split(",")[0].trim();
   const visitante = crypto.createHash("sha256")
@@ -62,7 +75,7 @@ function montarLinha(req, env, agora = new Date()) {
     .digest("hex").slice(0, 32);
   const { dispositivo, navegador } = resumirUserAgent(ua);
   return {
-    sessao: corpo.sessao || null,
+    sessao: UUID.test(String(corpo.sessao || "")) ? corpo.sessao : null,
     visitante,
     tipo: corpo.tipo,
     vinho_id: corpo.tipo === "carrinho" ? String(corpo.vinho_id || "") || null : null,
@@ -91,9 +104,12 @@ async function handler(req, res, env = process.env) {
   if (aplicarCors(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return res.status(500).json({ erro: "Configuração ausente." });
+  /* Sem sal o hash diário é reversível ao IP por força bruta: melhor perder
+     coleta do que gravar pseudo-anônimo. */
+  if (!env.ACESSO_SALT) { console.error("acesso: ACESSO_SALT ausente; nada gravado"); return res.status(204).end(); }
 
-  const corpo = req.body;
-  if (!corpo || typeof corpo !== "object" || !TIPOS.has(corpo.tipo)) return res.status(400).json({ erro: "Tipo inválido." });
+  const corpo = lerCorpo(req);
+  if (!corpo || !TIPOS.has(corpo.tipo)) return res.status(400).json({ erro: "Tipo inválido." });
   if (JSON.stringify(corpo).length > LIMITE_CORPO) return res.status(413).json({ erro: "Corpo grande demais." });
   if (ehBot((req.headers || {})["user-agent"])) return res.status(204).end();
 
@@ -102,7 +118,7 @@ async function handler(req, res, env = process.env) {
   if (estourouLimite(linha.visitante, agora)) return res.status(204).end();
 
   try {
-    await fetch(`${env.SUPABASE_URL}/rest/v1/acessos_site`, {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/acessos_site`, {
       method: "POST",
       headers: {
         apikey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -112,7 +128,8 @@ async function handler(req, res, env = process.env) {
       },
       body: JSON.stringify(linha),
     });
-  } catch (e) { /* coleta nunca devolve erro ao site */ }
+    if (!r.ok) console.error("acessos_site: insert falhou", r.status, await r.text().catch(() => ""));
+  } catch (e) { console.error("acessos_site: insert sem rede", e.message); }
   return res.status(204).end();
 }
 

@@ -129,3 +129,43 @@ test('corpo acima de 1 KB responde 413 sem gravar', async t => {
   assert.equal(res.codigo, 413);
   assert.equal(chamadas.length, 0);
 });
+
+test('corpo string JSON (beacon text/plain) é aceito e gravado', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: JSON.stringify({ tipo: 'pageview', sessao: '00000000-0000-0000-0000-000000000001' }) }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(chamadas.length, 1);
+  assert.equal(JSON.parse(chamadas[0].opcoes.body).tipo, 'pageview');
+});
+
+test('corpo string com JSON quebrado responde 400 sem gravar', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: '{quebrado' }), res, ENV);
+  assert.equal(res.codigo, 400);
+  assert.equal(chamadas.length, 0);
+});
+
+test('sem ACESSO_SALT não grava nada (hash sem sal é reversível ao IP)', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'pageview' } }), res, { ...ENV, ACESSO_SALT: undefined });
+  assert.equal(res.codigo, 204);
+  assert.equal(chamadas.length, 0);
+});
+
+test('sessao que não é UUID vira null em vez de estourar o insert', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'pageview', sessao: 'lixo' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(JSON.parse(chamadas[0].opcoes.body).sessao, null);
+});
+
+test('insert que falha não derruba a resposta', async t => {
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 500, text: async () => 'erro' }));
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'pageview' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+});

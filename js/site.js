@@ -37,8 +37,9 @@ function registrarAcesso(tipo, extra){
       if(!sessao){ sessao = crypto.randomUUID(); sessionStorage.setItem("malbe-sessao", sessao); }
     }catch(e){ sessao = crypto.randomUUID(); }
     const json = JSON.stringify({ tipo, sessao, referrer: document.referrer || "", ...extra });
-    if(!(navigator.sendBeacon && navigator.sendBeacon(ACESSO_URL, new Blob([json], {type:"application/json"}))))
-      fetch(ACESSO_URL, { method:"POST", keepalive:true, headers:{"Content-Type":"application/json"}, body: json }).catch(()=>{});
+    /* text/plain é tipo safelisted: sem preflight de CORS; a API parseia a string */
+    if(!(navigator.sendBeacon && navigator.sendBeacon(ACESSO_URL, new Blob([json], {type:"text/plain"}))))
+      fetch(ACESSO_URL, { method:"POST", keepalive:true, headers:{"Content-Type":"text/plain"}, body: json }).catch(()=>{});
   }catch(e){ /* coleta é opcional */ }
 }
 
