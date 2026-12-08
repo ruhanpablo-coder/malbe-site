@@ -169,3 +169,51 @@ test('insert que falha não derruba a resposta', async t => {
   await handler(reqFalso({ corpo: { tipo: 'pageview' } }), res, ENV);
   assert.equal(res.codigo, 204);
 });
+
+/* Robô e agente (07/12/2026): agente desconhecido é identificado pelo nome que
+   declara, e acesso automatizado de fora do Brasil é marcado. */
+const SESSAO = '00000000-0000-0000-0000-000000000001';
+const UA_DESCONHECIDO = 'MeuAgenteNovo/2.3';
+
+test('ehBot pega agente de IA e de monitoração sem a palavra bot', () => {
+  for (const ua of ['ChatGPT-User/1.0', 'Claude-User/1.0', 'Perplexity-User/1.0',
+    'Chrome-Lighthouse', 'python-requests/2.31.0', 'Go-http-client/2.0', 'okhttp/4.9']) {
+    assert.equal(ehBot(ua), true, ua);
+  }
+  assert.equal(ehBot(UA_MAC), false);
+});
+
+test('navegador conhecido não tem agente gravado nem vira robô', () => {
+  const l = montarLinha(reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO } }), ENV);
+  assert.equal(l.agente, null);
+  assert.equal(l.robo, false);
+});
+
+test('agente desconhecido de fora do Brasil é robô e tem o nome gravado', () => {
+  const req = reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO },
+    headers: { 'user-agent': UA_DESCONHECIDO, 'x-vercel-ip-country': 'US' } });
+  const l = montarLinha(req, ENV);
+  assert.equal(l.agente, UA_DESCONHECIDO);
+  assert.equal(l.robo, true);
+});
+
+test('agente desconhecido sem país também é robô', () => {
+  const req = reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO },
+    headers: { 'user-agent': UA_DESCONHECIDO, 'x-vercel-ip-country': undefined } });
+  assert.equal(montarLinha(req, ENV).robo, true);
+});
+
+test('agente desconhecido do Brasil conta como gente', () => {
+  const req = reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO },
+    headers: { 'user-agent': UA_DESCONHECIDO, 'x-vercel-ip-country': 'BR' } });
+  const l = montarLinha(req, ENV);
+  assert.equal(l.agente, UA_DESCONHECIDO);
+  assert.equal(l.robo, false);
+});
+
+test('user-agent longo é cortado em 200 caracteres', () => {
+  const longo = 'Agente/' + 'x'.repeat(500);
+  const req = reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO },
+    headers: { 'user-agent': longo, 'x-vercel-ip-country': 'US' } });
+  assert.equal(montarLinha(req, ENV).agente.length, 200);
+});

@@ -10,7 +10,9 @@ const TIPOS = new Set(["pageview", "carrinho"]);
 const LIMITE_CORPO = 1024;
 const LIMITE_HORA = 60;
 
-const BOT = /bot|crawler|spider|crawling|preview|fetch|scan|curl|wget|httpclient|headless/i;
+/* Além de bot/crawler/spider, os agentes de IA e de monitoração que não
+   carregam a palavra "bot" no nome e por isso passavam limpos. */
+const BOT = /bot|crawler|spider|crawling|preview|fetch|scan|curl|wget|httpclient|headless|chatgpt|claude|anthropic|perplexity|gemini|meta-external|bytespider|lighthouse|ptst|uptime|pingdom|statuscake|datadog|python-requests|go-http-client|okhttp|axios|java\/|libwww|postman|insomnia/i;
 function ehBot(ua) {
   return BOT.test(String(ua || ""));
 }
@@ -74,6 +76,14 @@ function montarLinha(req, env, agora = new Date()) {
     .update(`${ip}|${ua}|${diaBrasil(agora)}|${env.ACESSO_SALT || ""}`)
     .digest("hex").slice(0, 32);
   const { dispositivo, navegador } = resumirUserAgent(ua);
+  const pais = h["x-vercel-ip-country"] || null;
+  /* Navegador reconhecido nunca tem o User-Agent gravado: UA completo somado a
+     cidade aproximada seria impressão digital de visitante real. Só o agente
+     desconhecido é identificado, que é quem a tela precisa nomear. */
+  const agente = navegador ? null : String(ua).slice(0, 200) || null;
+  /* As duas condições juntas, nunca uma só: brasileiro com VPN mantém
+     assinatura de Chrome ou Safari e segue contando como gente. */
+  const robo = navegador === null && pais !== "BR";
   return {
     sessao: UUID.test(String(corpo.sessao || "")) ? corpo.sessao : null,
     visitante,
@@ -85,7 +95,9 @@ function montarLinha(req, env, agora = new Date()) {
     navegador,
     cidade: decodificar(h["x-vercel-ip-city"]),
     uf: decodificar(h["x-vercel-ip-country-region"]),
-    pais: h["x-vercel-ip-country"] || null,
+    pais,
+    agente,
+    robo,
   };
 }
 
