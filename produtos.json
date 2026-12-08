@@ -11,7 +11,7 @@
    "foto": "img/freixenet-x-dulce.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Espumante doce de Pinot Noir e Chardonnay: leve, frutado e fácil de agradar. Bem gelado, é o brinde certo para quem acha vinho seco demais."
+   "descricao": "Espumante doce feito pelo método Charmat."
   },
   {
    "id": "saint-felicien-cabernet-sauvignon",
@@ -24,7 +24,7 @@
    "foto": "img/saint-felicien-cabernet-sauvignon.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Cabernet da Catena Zapata com 16 meses em carvalho: fruta negra, especiarias e um toque de baunilha. Estrutura na medida para carne vermelha e queijos curados."
+   "descricao": "100% Cabernet Sauvignon, com 16 meses em carvalho."
   },
   {
    "id": "cosecha-tardia-tinto",
@@ -37,7 +37,7 @@
    "foto": "img/cosecha-tardia-tinto.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Merlot de colheita tardia: tinto doce, de fruta bem madura, gostoso até levemente gelado. Companhia certa de sobremesas e do fim de tarde."
+   "descricao": "Tinto doce de Merlot, em garrafa de 750 ml."
   },
   {
    "id": "luigi-bosca-malbec",
@@ -50,7 +50,7 @@
    "foto": "img/luigi-bosca-malbec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Malbec de Luján de Cuyo e Vale de Uco, de uma das casas mais tradicionais da Argentina. Equilíbrio entre fruta e estrutura — vai da massa ao churrasco sem errar."
+   "descricao": "100% Malbec de Luján de Cuyo e Vale de Uco."
   },
   {
    "id": "dv-malbec-malbec",
@@ -76,7 +76,7 @@
    "foto": "img/gran-cordero-malbec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Malbec de colheita antecipada, criado de 4 a 6 meses em tanques de concreto para preservar o frescor da fruta. Mais vibrante que o irmão Cordero — outro ângulo da uva."
+   "descricao": "Malbec de colheita antecipada, 4 a 6 meses em tanques de concreto."
   },
   {
    "id": "angelica-malbec",
@@ -89,7 +89,7 @@
    "foto": "img/angelica-malbec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Homenagem à matriarca da família Catena. Uvas de vinhedo de altitude no Vale de Uco, solo pedregoso, que dão um Malbec concentrado e de taninos aveludados. O rótulo para a ocasião especial."
+   "descricao": "Homenagem à matriarca da família Catena. Uvas do Vale de Uco, de vinhedo de altitude com solo pedregoso, que dão um Malbec concentrado e de taninos aveludados."
   },
   {
    "id": "dv-cabernet-malbec",
@@ -115,20 +115,20 @@
    "foto": "img/cordero-malbec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "O Malbec de todo dia: fruta madura, taninos macios e 6 meses de carvalho. O melhor custo-benefício da casa para a pizza, a massa e o churrasco de terça."
+   "descricao": "Malbec com 6 meses em carvalho."
   },
   {
    "id": "chandon-delice",
    "nome": "Chandon Délice",
    "vinicola": "Chandon",
-   "uva": "Demi-sec",
+   "uva": "Espumante Demi Sec",
    "tipo": "Espumante",
    "preco": 129.9,
    "caixa": 6,
    "foto": "img/chandon-delice.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "O demi-sec da Chandon feito para beber do seu jeito — até com gelo e frutas. Doçura na medida para a piscina, o brunch e o brinde sem cerimônia.",
+   "descricao": "Espumante demi-sec da Chandon, feito para beber até com gelo.",
    "destaque": true
   },
   {
@@ -148,27 +148,27 @@
    "id": "cosecha-tardia-rosado",
    "nome": "Cosecha Tardía Rosado",
    "vinicola": "Bodega Norton",
-   "uva": "Colheita tardia",
+   "uva": "Rosé de colheita tardia",
    "tipo": "Rosé",
    "preco": 69.9,
    "caixa": 6,
    "foto": "img/cosecha-tardia-rosado.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Rosé doce de colheita tardia, leve e perfumado. Sirva bem gelado nos dias de calor — conquista até quem diz que não gosta de vinho."
+   "descricao": "Rosé doce de colheita tardia, em garrafa de 750 ml."
   },
   {
    "id": "cordero-espumante-demi-sec",
    "nome": "Cordero con Piel de Lobo Espumante Demi Sec",
    "vinicola": "Mosquita Muerta",
-   "uva": "Demi-sec",
+   "uva": "Espumante Demi Sec",
    "tipo": "Espumante",
    "preco": 54.9,
    "caixa": 6,
    "foto": "img/cordero-espumante-demi-sec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Espumante demi-sec de doçura suave, borbulha fina e preço camarada. O espumante de toda sexta — não só de réveillon."
+   "descricao": "Espumante demi sec feito pelo método Charmat, em garrafa de 750 ml."
   },
   {
    "id": "rutini-cabernet-franc-malbec",
@@ -181,7 +181,7 @@
    "foto": "img/rutini-cabernet-franc-malbec.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "O Cabernet Franc entra com o perfume e o toque de pimenta; o Malbec, com a fruta e a maciez. 12 meses em carvalho — elegante para receber bem."
+   "descricao": "Corte de Cabernet Franc e Malbec, com 12 meses em carvalho."
   },
   {
    "id": "el-enemigo-bonarda",
@@ -194,7 +194,7 @@
    "foto": "img/el-enemigo-bonarda.png",
    "ativo": true,
    "disponivel": true,
-   "descricao": "Bonarda de vinhas plantadas em 1950, assinada por Alejandro Vigil, o enólogo da Catena Zapata. Fruta negra, violetas e final longo — o tinto para impressionar sem precisar explicar."
+   "descricao": "Bonarda de vinhas de 1950."
   }
  ]
 }

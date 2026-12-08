@@ -26,7 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bordo:#5c0d1d;      /* fundo do selo */
@@ -43,7 +43,7 @@
   --verde-wa:#0b6150;
   --verde-btn:#0b6150;
   --vermelho:#b42318;
-  --sans:"Lexend", system-ui, -apple-system, sans-serif;
+  --sans:"Inter", system-ui, -apple-system, sans-serif;
   --serif:"Playfair Display", Georgia, serif;
 }
 *{box-sizing:border-box}
@@ -155,6 +155,9 @@ h2{font-family:var(--serif);font-weight:700;font-size:clamp(26px,3vw,36px);line-
 .limpar svg{width:15px;height:15px}
 .filtros{display:flex;gap:28px;min-height:150px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 8px;margin-bottom:32px;scroll-snap-type:x proximity}
 .filtros::-webkit-scrollbar{height:0}
+/* quando a linha transborda, a borda direita desvanece para avisar que há mais categorias */
+.filtros.rolavel{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+.filtros.rolavel.no-fim{-webkit-mask-image:none;mask-image:none}
 .filtros[hidden]{display:none}
 .filtro{scroll-snap-align:center}
 .filtro.esq .circulo{animation:pulso 1.4s ease-in-out infinite}
@@ -248,40 +251,66 @@ footer .redes .ic{width:19px;height:19px;color:var(--ouro-claro)}
 /* carrinho */
 .fundo{position:fixed;inset:0;background:rgba(43,26,29,.5);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
 .fundo.aberto{opacity:1;pointer-events:auto}
-aside.carrinho{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--branco);z-index:50;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease}
+aside.carrinho{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--branco);z-index:50;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease;box-shadow:-20px 0 60px rgba(43,26,29,.22)}
 aside.carrinho.aberto{transform:none}
-.carrinho header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--linha);background:var(--branco)}
-.carrinho h2{font-size:26px}
-.fechar{background:none;border:0;font-size:28px;line-height:1;color:var(--cinza);padding:4px 8px}
-.itens{flex:1;overflow:auto;padding:8px 20px}
-.item{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--linha)}
-.item img{width:56px;height:70px;object-fit:contain;background:var(--branco);border-radius:4px}
-.item strong{display:block;font-size:15px;line-height:1.25}
-.item small{color:var(--cinza)}
-.qtd{display:flex;align-items:center;border:1px solid var(--linha);border-radius:6px;background:var(--branco)}
-.qtd button{background:none;border:0;width:44px;height:44px;font-size:18px;color:var(--bordo)}
-.qtd span{min-width:24px;text-align:center;font-weight:600}
-.carrinho-vazio{padding:40px 0;text-align:center;color:var(--cinza)}
-.carrinho footer{background:var(--branco);color:var(--tinta);border-top:1px solid var(--linha);padding:18px 20px;font-size:15px}
-.total{display:flex;justify-content:space-between;font-size:18px;font-weight:600;margin-bottom:12px}
-.carrinho label{display:block;font-size:14px;color:var(--cinza);margin-bottom:4px}
-.carrinho input{width:100%;border:1px solid var(--linha);border-radius:6px;padding:10px 12px;font:inherit;margin-bottom:12px;background:var(--areia)}
-.frete-linha{display:flex;gap:8px}
-.frete-linha button{flex-shrink:0;background:var(--branco);color:var(--bordo);border:1.5px solid var(--bordo);border-radius:6px;padding:0 16px;font-weight:600;margin-bottom:12px}
+.carrinho header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px 14px;border-bottom:1px solid var(--linha);background:var(--branco)}
+.carrinho h2{font-size:24px;line-height:1.1;margin:0}
+.carrinho .sub{display:block;margin-top:4px;font-family:var(--sans);font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--cinza)}
+.fechar{display:grid;place-items:center;width:44px;height:44px;margin:-7px -11px 0 0;background:none;border:0;font-size:26px;line-height:1;color:var(--cinza);border-radius:50%;transition:background .15s,color .15s}
+.fechar:hover{background:var(--areia);color:var(--tinta)}
+/* o corpo rola; o rodapé com total e botões fica sempre à vista */
+.carrinho .corpo{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 22px 22px}
+.itens{margin:0}
+.item{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--linha)}
+.item:last-child{border-bottom:0}
+.item img{width:54px;height:72px;object-fit:contain;background:var(--areia);border-radius:8px;padding:4px}
+.item strong{display:block;font-size:15px;font-weight:500;line-height:1.3;letter-spacing:-.01em}
+.item small{display:block;margin-top:3px;font-size:12.5px;color:var(--cinza)}
+.item .controle{display:grid;justify-items:end;gap:6px}
+.item .soma{font-size:13px;font-weight:600;color:var(--tinta);font-variant-numeric:tabular-nums}
+.qtd{display:flex;align-items:center;border:1px solid var(--linha);border-radius:999px;background:var(--branco)}
+.qtd button{background:none;border:0;width:38px;height:38px;font-size:17px;line-height:1;color:var(--bordo);border-radius:50%;transition:background .15s}
+.qtd button:hover{background:var(--areia)}
+.qtd span{min-width:20px;font-size:14px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.carrinho-vazio{padding:56px 4px;text-align:center;color:var(--cinza)}
+.carrinho-vazio strong{display:block;margin-bottom:6px;font-family:var(--serif);font-size:19px;font-weight:700;color:var(--tinta)}
+.carrinho-vazio button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin-top:20px;padding:0 24px;background:var(--bordo);color:var(--papel);border:0;border-radius:999px;font-weight:600;font-size:15px;transition:background .15s}
+.carrinho-vazio button:hover{background:var(--bordo-escuro)}
+/* a sombra no topo do rodapé avisa que o corpo continua por baixo */
+.carrinho footer{background:var(--areia);color:var(--tinta);border-top:1px solid var(--linha);box-shadow:0 -14px 22px -16px rgba(43,26,29,.32);padding:14px 22px 16px;font-size:15px}
+.resumo{display:grid;gap:7px;margin-bottom:12px}
+.resumo .linha{display:flex;justify-content:space-between;gap:14px;font-size:14px;color:var(--cinza)}
+.resumo .linha span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-family:var(--sans);font-size:18px;font-weight:600;color:var(--bordo-escuro)}
+.total span:first-child{font-family:var(--serif);font-size:20px;font-weight:700}
+.resumo .linha + .total{padding-top:9px;border-top:1px solid var(--areia-escura)}
+.total span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.carrinho label{display:block;font-size:13px;color:var(--cinza);margin-bottom:4px}
+.carrinho input{width:100%;border:1px solid var(--linha);border-radius:8px;padding:10px 12px;font:inherit;font-size:14.5px;margin-bottom:10px;background:var(--areia);transition:border-color .15s,background .15s}
+.carrinho input:focus{background:var(--branco);border-color:var(--bordo)}
+.carrinho input::placeholder{color:var(--cinza);opacity:1}
+.frete-linha{display:flex;gap:10px}
+.frete-linha button{flex-shrink:0;min-height:44px;background:var(--branco);color:var(--bordo);border:1px solid var(--bordo);border-radius:8px;padding:0 16px;font-weight:500;font-size:14.5px;margin-bottom:10px;transition:background .15s}
+.frete-linha button:hover:not(:disabled){background:var(--areia)}
 .frete-linha button:disabled{opacity:.45}
-.frete-opcao{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}
-.frete-opcao span:last-child{white-space:nowrap;font-weight:600}
-#frete-opcoes{color:var(--cinza);font-size:14px;margin-bottom:8px}
-.enviar{width:100%;background:var(--verde-wa);color:#fff;border:0;border-radius:6px;padding:14px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.frete-opcao{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:5px 0;font-size:14px;color:var(--tinta);cursor:pointer}
+.frete-opcao + .frete-opcao{border-top:1px solid var(--linha)}
+.frete-opcao span:first-child{display:flex;align-items:center;gap:9px}
+.frete-opcao input{width:auto;margin:0;accent-color:var(--bordo)}
+.frete-opcao span:last-child{white-space:nowrap;font-weight:600;color:var(--bordo)}
+#frete-opcoes{font-size:14px;margin:0 0 12px}
+#frete-opcoes:empty{display:none}
+.enviar{width:100%;min-height:48px;background:var(--verde-wa);color:#fff;border:0;border-radius:8px;padding:12px;font-weight:500;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+.enviar:hover:not(:disabled){background:#094c3f}
 .enviar:disabled{opacity:.45;cursor:not-allowed}
-.enviar svg{width:20px;height:20px}
-.pagar{width:100%;background:var(--branco);color:var(--bordo);border:1.5px solid var(--bordo);border-radius:6px;padding:13px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;transition:background .15s}
-.pagar:hover{background:var(--areia)}
+.enviar svg{width:18px;height:18px}
+.pagar{width:100%;min-height:44px;background:var(--branco);color:var(--bordo);border:1px solid var(--linha);border-radius:8px;padding:11px;font-weight:500;font-size:14.5px;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;transition:background .15s,border-color .15s}
+.pagar:hover:not(:disabled){background:var(--papel);border-color:var(--bordo)}
 .pagar:disabled{opacity:.45;cursor:not-allowed}
-.pagar svg{width:20px;height:20px}
-.obs{font-size:13px;color:var(--cinza);margin:10px 0 0}
-.erro{font-size:14px;color:var(--vermelho);margin:0 0 10px}
-.carrinho .grupo{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--cinza);margin:14px 0 8px;padding-top:14px;border-top:1px solid var(--linha)}
+.pagar svg{width:17px;height:17px;opacity:.75}
+.obs{font-size:11.5px;line-height:1.4;text-align:center;color:var(--cinza);margin:10px 0 0}
+.erro{font-size:14px;line-height:1.4;color:var(--vermelho);margin:0 0 12px}
+.carrinho .grupo{font-family:var(--sans);font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--cinza);margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--linha)}
 
 /* idade */
 .idade{position:fixed;inset:0;z-index:60;background:rgba(58,7,18,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px}
@@ -313,9 +342,9 @@ aside.carrinho.aberto{transform:none}
   .produto .info{padding-top:10px}
   .produto h3{font-size:15.5px}
   .preco{font-size:18px}
-  .filtros{gap:18px;margin:0 -16px 24px;padding:4px 16px 8px}
-  .filtro .circulo{width:80px;height:80px}
-  .filtro .circulo img{height:66px}
+  .filtros{gap:14px;margin:0 -16px 24px;padding:4px 16px 8px}
+  .filtro .circulo{width:78px;height:78px}
+  .filtro .circulo img{height:64px}
   .filtro .circulo img.quadrada{height:94px}
   .filtro .circulo img.selo{height:56px}
   .aviso{min-height:56px;font-size:13px}
@@ -333,6 +362,12 @@ aside.carrinho.aberto{transform:none}
   .destaque .add{width:auto}  .filtro{font-size:14px}
   .add{width:100%;justify-content:center}
   section.bloco{padding:44px 0}
+  .carrinho header{padding:16px 16px 13px}
+  .carrinho h2{font-size:23px}
+  .carrinho .corpo{padding:2px 16px 18px}
+  .carrinho footer{padding:14px 16px 16px}
+  .item{grid-template-columns:48px 1fr auto;gap:11px}
+  .item img{width:48px;height:64px}
 }
 </style>
 </head>
@@ -510,15 +545,17 @@ aside.carrinho.aberto{transform:none}
 <div class="fundo" id="fundo"></div>
 <aside class="carrinho" id="carrinho" aria-label="Carrinho" aria-hidden="true" inert>
   <header>
-    <h2>Seu pedido</h2>
+    <div>
+      <h2>Seu pedido</h2>
+      <span class="sub" id="resumo-itens">Carrinho vazio</span>
+    </div>
     <button class="fechar" id="fechar-carrinho" aria-label="Fechar carrinho">×</button>
   </header>
-  <div class="itens" id="itens"></div>
-  <footer>
-    <div class="total"><span>Total</span><span id="total">—</span></div>
+  <div class="corpo">
+    <div class="itens" id="itens"></div>
     <div id="frete" hidden>
       <h3 class="grupo">Entrega</h3>
-      <label for="cep">Calcular frete (CEP)</label>
+      <label for="cep">CEP de entrega</label>
       <div class="frete-linha">
         <input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">
         <button id="calcular-frete" type="button">Calcular</button>
@@ -537,12 +574,17 @@ aside.carrinho.aberto{transform:none}
         </div>
       </div>
     </div>
+    <div id="dados">
     <h3 class="grupo">Seus dados</h3>
     <label for="nome">Seu nome</label>
     <input id="nome" autocomplete="name" required placeholder="Para a gente saber com quem fala">
     <label for="telefone">Seu WhatsApp</label>
     <input id="telefone" type="tel" autocomplete="tel" inputmode="numeric" required placeholder="(18) 99999-0000 — para combinar a entrega">
-    <p class="erro" id="form-erro" hidden></p>
+    </div>
+  </div>
+  <footer id="rodape-pedido">
+    <p class="erro" id="form-erro" role="alert" hidden></p>
+    <div class="resumo" id="resumo"><div class="total"><span>Total</span><span id="total">—</span></div></div>
     <button class="enviar" id="enviar" disabled>
       <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Z"/></svg>
       Enviar pedido pelo WhatsApp
@@ -560,7 +602,7 @@ aside.carrinho.aberto{transform:none}
     <h2 id="conta-titulo">Minha conta</h2>
     <button class="fechar" id="fechar-conta" aria-label="Fechar">×</button>
   </header>
-  <div class="itens" id="conta-corpo"></div>
+  <div class="corpo" id="conta-corpo"></div>
 </aside>
 
 <script src="js/site.js"></script>

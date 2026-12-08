@@ -110,6 +110,15 @@ const fotoTipo = t => {
   return ((c.find(v => v.disponivel !== false && v.id !== destacado) || c.find(v => v.id !== destacado) || c.find(v => v.disponivel !== false) || c[0]) || {}).foto;
 };
 /* "Todos" junta uma garrafa de cada tipo (até três) */
+/* marca a linha quando ela transborda, para o desvanecido da borda aparecer */
+function medirRolagem(){
+  const el = $("#filtros");
+  const rola = el.scrollWidth - el.clientWidth > 4;
+  el.classList.toggle("rolavel", rola);
+  el.classList.toggle("no-fim", rola && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+}
+$("#filtros").addEventListener("scroll", medirRolagem, {passive: true});
+addEventListener("resize", medirRolagem);
 function desenharFiltros(){
   $("#filtros").removeAttribute("aria-busy");
   $("#filtros").hidden = false;
@@ -118,6 +127,7 @@ function desenharFiltros(){
     const img = fotos.length ? fotos.map(f => `<img src="${esc(variante(f, "mini"))}" alt="" loading="lazy" decoding="async">`).join("") : `<img class="selo" src="img/marca/simbolo.png" alt="">`;
     return `<button class="filtro" data-t="${esc(t)}" aria-pressed="${t===filtro}"><span class="circulo${fotos.length > 1 ? " trio" : ""}">${img}</span>${esc(nomeFiltro(t))}</button>`;
   }).join("");
+  medirRolagem();
 }
 
 /* vinho em destaque no topo: o marcado no gestão (destaque no produtos.json), senão a configuração, senão o primeiro disponível com foto */
@@ -143,7 +153,7 @@ function desenharDestaque(){
 }
 $("#destaque").addEventListener("click", e => {
   const b = e.target.closest(".add");
-  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
+  if(b){ adicionar(b.dataset.id); return; }
   const d = e.target.closest(".desc");
   if(d) d.classList.toggle("aberta");
 });
@@ -206,7 +216,7 @@ $("#grade").addEventListener("click", e => {
   const r = e.target.closest("[data-recarregar]");
   if(r){ location.reload(); return; }
   const b = e.target.closest(".add");
-  if(b){ registrarAcesso("carrinho", { vinho_id: b.dataset.id }); mudar(b.dataset.id, 1); abrir(); return; }
+  if(b){ adicionar(b.dataset.id); return; }
   const d = e.target.closest(".desc");
   if(d) d.classList.toggle("aberta");
 });
@@ -227,27 +237,55 @@ function mudar(id, d){
   limparFrete();   /* o peso mudou: a cotação anterior não vale mais */
   desenharCarrinho(); desenharGrade(); desenharDestaque();
 }
+/* abre o carrinho só na primeira garrafa: quem monta um pedido maior não precisa
+   fechar o painel entre um clique e outro — o contador do topo e o próprio botão
+   ("No carrinho (2)") já confirmam que entrou */
+function adicionar(id){
+  const primeira = !Object.keys(carrinho).length;
+  registrarAcesso("carrinho", { vinho_id: id });
+  mudar(id, 1);
+  if(primeira) abrir();
+}
 function desenharCarrinho(){
   const ids = Object.keys(carrinho).filter(comprar);
   const total = totalPedido(ids);
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
   $("#contador").textContent = garrafas;
   $("#abrir-carrinho").setAttribute("aria-label", garrafas ? `Abrir carrinho, ${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}` : "Abrir carrinho, vazio");
+  $("#resumo-itens").textContent = garrafas ? `${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}` : "Carrinho vazio";
+  /* carrinho vazio não mostra formulário, total nem botão desligado: só o caminho de volta */
+  const vazio = !ids.length;
+  $("#frete").hidden = vazio || !LOJA.frete;
+  $("#dados").hidden = vazio;
+  $("#rodape-pedido").hidden = vazio;
   const totalFinal = total === null ? null : total + (freteEscolhido ? freteEscolhido.valor : 0);
-  $("#total").textContent = !ids.length ? "—" : totalFinal === null ? "Sob consulta" : brl(totalFinal) + (freteEscolhido ? " com frete" : "");
+  const valor = !ids.length ? "—" : totalFinal === null ? "Sob consulta" : brl(totalFinal);
+  /* com frete escolhido o rodapé abre a conta em vez de encaixar "com frete" no número */
+  const linhas = freteEscolhido && total !== null ? [
+    `<div class="linha"><span>Vinhos</span><span>${brl(total)}</span></div>`,
+    `<div class="linha"><span>Frete · ${esc(freteEscolhido.servico)}</span><span>${brl(freteEscolhido.valor)}</span></div>`,
+  ] : [];
+  $("#resumo").innerHTML = linhas.join("") + `<div class="total"><span>Total</span><span id="total">${esc(valor)}</span></div>`;
   $("#enviar").disabled = !ids.length;
   /* pagar online exige que todo item do pedido tenha preço */
   $("#pagar").disabled = !ids.length || total === null;
   $("#itens").innerHTML = ids.length ? ids.map(id => {
     const v = VINHOS.find(x => x.id===id);
+    const q = carrinho[id];
     return `<div class="item"><img src="${esc(variante(fotoDe(v), "mini"))}" alt="" loading="lazy"><div><strong>${esc(v.nome)}</strong><small>${v.preco ? brl(v.preco)+" a garrafa" : "Preço sob consulta"}</small></div>
-      <div class="qtd"><button data-id="${esc(id)}" data-d="-1" aria-label="Tirar uma garrafa de ${esc(v.nome)}">−</button><span>${carrinho[id]}</span><button data-id="${esc(id)}" data-d="1" aria-label="Adicionar uma garrafa de ${esc(v.nome)}">+</button></div></div>`;
-  }).join("") : `<p class="carrinho-vazio">Seu carrinho está vazio. Escolha um vinho na vitrine para começar.</p>`;
+      <div class="controle"><div class="qtd"><button data-id="${esc(id)}" data-d="-1" aria-label="Tirar uma garrafa de ${esc(v.nome)}">−</button><span>${q}</span><button data-id="${esc(id)}" data-d="1" aria-label="Adicionar uma garrafa de ${esc(v.nome)}">+</button></div>${q > 1 && v.preco ? `<span class="soma">${brl(v.preco * q)}</span>` : ""}</div></div>`;
+  }).join("") : `<div class="carrinho-vazio"><strong>Seu carrinho está vazio</strong>Escolha um vinho na vitrine para começar.<button type="button" id="ir-vitrine">Ver os vinhos</button></div>`;
 }
-$("#itens").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if(b) mudar(b.dataset.id, +b.dataset.d); });
+$("#itens").addEventListener("click", e => {
+  const b = e.target.closest("button[data-d]");
+  if(b){ mudar(b.dataset.id, +b.dataset.d); return; }
+  if(e.target.closest("#ir-vitrine")){ fechar(); $("#vinhos").scrollIntoView({ behavior: "smooth", block: "start" }); }
+});
 
-function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").removeAttribute("aria-hidden"); $("#carrinho").removeAttribute("inert"); $("#fechar-carrinho").focus(); }
-function fechar(){ $("#carrinho").classList.remove("aberto"); $("#fundo").classList.remove("aberto"); $("#carrinho").setAttribute("aria-hidden","true"); $("#carrinho").setAttribute("inert",""); $("#abrir-carrinho").focus(); }
+/* painel aberto: a página atrás não rola nem recebe Tab (o fundo fica de fora para
+   continuar fechando no clique) */
+function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").removeAttribute("aria-hidden"); $("#carrinho").removeAttribute("inert"); document.documentElement.classList.add("travado"); travarFora("carrinho", "fundo"); $("#fechar-carrinho").focus(); }
+function fechar(){ $("#carrinho").classList.remove("aberto"); $("#fundo").classList.remove("aberto"); $("#carrinho").setAttribute("aria-hidden","true"); $("#carrinho").setAttribute("inert",""); document.documentElement.classList.remove("travado"); soltarFora("carrinho", "fundo"); $("#abrir-carrinho").focus(); }
 $("#abrir-carrinho").addEventListener("click", abrir);
 $("#fechar-carrinho").addEventListener("click", fechar);
 $("#fundo").addEventListener("click", fechar);
@@ -415,15 +453,15 @@ function enderecoEntrega(){
 
 /* aviso de idade: enquanto está aberto, o resto da página não rola nem recebe foco */
 const jaInerte = new Set();
-function travarFora(){
+function travarFora(...fora){
   for(const el of document.body.children){
-    if(el.id === "idade") continue;
+    if(fora.includes(el.id)) continue;
     if(el.hasAttribute("inert")) jaInerte.add(el); else el.setAttribute("inert", "");
   }
 }
-function soltarFora(){
+function soltarFora(...fora){
   for(const el of document.body.children){
-    if(el.id === "idade" || jaInerte.has(el)) continue;
+    if(fora.includes(el.id) || jaInerte.has(el)) continue;
     el.removeAttribute("inert");
   }
   jaInerte.clear();
@@ -431,14 +469,14 @@ function soltarFora(){
 if(!ler("malbe-maior", false)){
   $("#idade").hidden = false;
   document.documentElement.classList.add("travado");
-  travarFora();
+  travarFora("idade");
   $("#sou-maior").focus();
 }
 $("#sou-maior").addEventListener("click", () => {
   guardar("malbe-maior", true);
   $("#idade").hidden = true;
   document.documentElement.classList.remove("travado");
-  soltarFora();
+  soltarFora("idade");
   /* quem usa teclado ou leitor de tela entra na loja pelo começo, não solto no body */
   $("#titulo-abertura").focus();
 });
@@ -564,11 +602,13 @@ function atualizarBotaoConta(){
 function abrirConta(tela){
   $("#conta").classList.add("aberto"); $("#fundo").classList.add("aberto");
   $("#conta").removeAttribute("inert"); $("#conta").setAttribute("aria-hidden", "false");
+  document.documentElement.classList.add("travado"); travarFora("conta", "fundo");
   desenharConta(tela || (contaLer() ? "menu" : "entrar"));
 }
 function fecharConta(){
   $("#conta").classList.remove("aberto");
   $("#conta").setAttribute("aria-hidden", "true"); $("#conta").setAttribute("inert", "");
+  document.documentElement.classList.remove("travado"); soltarFora("conta", "fundo");
   if(!$("#carrinho").classList.contains("aberto")) $("#fundo").classList.remove("aberto");
 }
 
