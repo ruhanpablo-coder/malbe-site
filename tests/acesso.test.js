@@ -217,3 +217,24 @@ test('user-agent longo é cortado em 200 caracteres', () => {
     headers: { 'user-agent': longo, 'x-vercel-ip-country': 'US' } });
   assert.equal(montarLinha(req, ENV).agente.length, 200);
 });
+
+/* Navegador dentro de app (Instagram, Facebook, TikTok, Pinterest no iOS) não
+   traz token de Safari nem de Chrome. Sem reconhecê-los, `navegador` saía nulo:
+   o User-Agent inteiro era gravado (impressão digital de gente real) e, fora do
+   Brasil, a visita era marcada como robô. */
+const UA_INSTAGRAM_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 302.1.0.35.111 (iPhone14,5; iOS 17_1; pt_BR; pt-BR; scale=3.00; 1170x2532; 123456)';
+const UA_FACEBOOK_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/17.1;FBID/phone;FBLC/pt_BR]';
+const UA_TIKTOK_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_32.5.0 JsSdk/2.0 NetType/WIFI BytedanceWebview/d8a21c6';
+
+test('navegador dentro de app é reconhecido, não vira robô nem tem o UA gravado', () => {
+  for (const ua of [UA_INSTAGRAM_IOS, UA_FACEBOOK_IOS, UA_TIKTOK_IOS]) {
+    const { navegador } = resumirUserAgent(ua);
+    assert.ok(navegador, `navegador nulo para ${ua.slice(0, 60)}`);
+    const req = reqFalso({ corpo: { tipo: 'pageview', sessao: SESSAO },
+      headers: { 'user-agent': ua, 'x-vercel-ip-country': 'US' } });
+    const l = montarLinha(req, ENV);
+    assert.equal(l.agente, null, 'UA de gente foi gravado');
+    assert.equal(l.robo, false, 'visita de gente marcada como robô');
+    assert.equal(l.dispositivo, 'celular');
+  }
+});

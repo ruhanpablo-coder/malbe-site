@@ -37,6 +37,16 @@ const NAVEGADORES = [
   [/firefox\//i, "Firefox"],
   [/chrome\//i, "Chrome"],
   [/safari\//i, "Safari"],
+  /* Navegador dentro de app: no iOS não traz token de Safari nem de Chrome.
+     Precisa ser reconhecido, senão passaria por agente desconhecido — e aí o
+     UA de gente real seria gravado e a visita de fora do BR viraria robô. */
+  [/instagram/i, "Instagram"],
+  [/fban|fbios|fbav/i, "Facebook"],
+  [/musical_ly|bytedancewebview|tiktok/i, "TikTok"],
+  [/pinterest/i, "Pinterest"],
+  [/line\/|snapchat|twitter|micromessenger/i, "app"],
+  /* Rede de segurança: tem motor de navegador, então é navegador de alguém. */
+  [/applewebkit\/|gecko\//i, "webview"],
 ];
 function resumirUserAgent(ua) {
   const texto = String(ua || "");
