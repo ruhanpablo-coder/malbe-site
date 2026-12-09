@@ -8,6 +8,7 @@ const LOJA = {
   avisoAte: "2026-12-24",               // último dia em que a faixa aparece (AAAA-MM-DD); vazio = sem prazo
   pagamento: "https://malbe-site.vercel.app/api/checkout",   // URL da função de pagamento na Vercel; vazio = sem botão "Pagar online"
   frete: "https://malbe-site.vercel.app/api/frete",           // URL da função de frete (Melhor Envio); vazio = sem cálculo de frete
+  estoque: "https://malbe-site.vercel.app/api/estoque",       // URL da função que confere o estoque no gestão; vazio = sem conferência
   vantagens: [
     ["Pedido pelo WhatsApp", "Monte o carrinho e envie a mensagem pronta.", "chat"],
     ["Caixa fechada", "Leve 4 ou 6 garrafas do mesmo vinho.", "caixa"],
@@ -54,6 +55,7 @@ function registrarAcesso(tipo, extra){
 }
 
 const ICONE_CARRINHO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>';
+const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 7V5h4v2M6.5 7l.8 12.1a1 1 0 0 0 1 .9h7.4a1 1 0 0 0 1-.9L17.5 7"/></svg>';
 const ICONES = {
   chat:'<path d="M4 5h16v11H9l-5 4z"/>',
   caixa:'<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
@@ -258,6 +260,7 @@ function mudar(id, d){
   if(!carrinho[id]) delete carrinho[id];
   guardar("malbe-carrinho", carrinho);
   limparFrete();   /* o peso mudou: a cotação anterior não vale mais */
+  agendarConferencia();   /* e o estoque precisa ser conferido de novo */
   desenharCarrinho(); desenharGrade(); desenharDestaque();
 }
 /* abre o carrinho só na primeira garrafa: quem monta um pedido maior não precisa
@@ -269,6 +272,103 @@ function adicionar(id){
   mudar(id, 1);
   if(primeira) abrir();
 }
+/* ===== Estoque no gestão =====
+   produtos.json só diz se o vinho está à venda; quantas garrafas sobraram vive
+   no malbê gestão. Antes de abrir o WhatsApp ou o pagamento a gente pergunta
+   se o pedido cabe. A conferência também roda sozinha quando o carrinho muda,
+   para a resposta já estar pronta no clique. Nada fica reservado: o estoque é
+   validado de novo no banco quando o pedido nasce (criar_pedido_site). */
+const itensDoCarrinho = () => Object.keys(carrinho).filter(comprar);
+const chaveCarrinho = () => itensDoCarrinho().sort().map(id => `${id}:${carrinho[id]}`).join("|");
+let estoqueChave = "";    /* carrinho já conferido; vazio = conferência pendente */
+let estoqueFaltas = [];   /* [{ id, nome, disponivel }] da última conferência */
+let estoqueRelogio = 0;
+
+/* [] = cabe · lista = falta garrafa · null = não deu para conferir */
+async function perguntarEstoque(ids){
+  if(!LOJA.estoque || !ids.length) return [];
+  const r = await fetch(LOJA.estoque, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ itens: Object.fromEntries(ids.map(id => [id, carrinho[id]])) }),
+  }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  /* sem rede ou função fora do ar: a venda segue, o banco confere depois */
+  if(!r || !r.ok || !d.conferido) return null;
+  return Array.isArray(d.faltas) ? d.faltas : [];
+}
+
+async function conferirEstoque(){
+  const chave = chaveCarrinho();
+  if(!chave){ estoqueChave = ""; estoqueFaltas = []; mostrarFaltas(); return []; }
+  const faltas = await perguntarEstoque(itensDoCarrinho());
+  /* o carrinho mudou durante a consulta: a resposta velha não vale */
+  if(chave !== chaveCarrinho()) return estoqueFaltas;
+  estoqueChave = faltas === null ? "" : chave;
+  estoqueFaltas = faltas || [];
+  mostrarFaltas();
+  return faltas;
+}
+
+function agendarConferencia(){
+  estoqueChave = "";
+  clearTimeout(estoqueRelogio);
+  estoqueRelogio = setTimeout(conferirEstoque, 600);
+}
+
+/* o aviso fica no rodapé, encostado nos botões, e marca os itens que faltam */
+function mostrarFaltas(){
+  const el = $("#estoque-aviso");
+  if(!el) return;
+  for(const item of document.querySelectorAll("#itens .item")){
+    const falta = estoqueFaltas.find(f => f.id === item.dataset.item);
+    item.classList.toggle("em-falta", !!falta);
+    const antigo = item.querySelector(".alerta");
+    if(antigo) antigo.remove();
+    if(!falta) continue;
+    const span = document.createElement("span");
+    span.className = "alerta";
+    span.textContent = falta.disponivel === 1 ? "Só resta 1" : falta.disponivel ? `Só restam ${falta.disponivel}` : "Esgotado por enquanto";
+    item.querySelector(".nome").append(span);
+  }
+  if(!estoqueFaltas.length){ el.hidden = true; el.innerHTML = ""; return; }
+  const linha = f => `<li><strong>${esc(f.nome)}</strong> — ${f.disponivel === 1 ? "resta 1 garrafa" : f.disponivel ? `restam ${f.disponivel} garrafas` : "esgotado por enquanto"}</li>`;
+  el.hidden = false;
+  el.innerHTML = `<strong>O estoque mudou</strong><ul>${estoqueFaltas.map(linha).join("")}</ul>
+    <button type="button" id="ajustar-estoque">Ajustar o pedido</button>`;
+}
+
+/* um clique conserta o carrinho: cada vinho cai para o que ainda tem */
+$("#estoque-aviso").addEventListener("click", e => {
+  if(!e.target.closest("#ajustar-estoque")) return;
+  for(const f of estoqueFaltas){
+    if(f.disponivel > 0) carrinho[f.id] = f.disponivel; else delete carrinho[f.id];
+  }
+  guardar("malbe-carrinho", carrinho);
+  estoqueFaltas = [];
+  limparFrete();
+  desenharCarrinho(); desenharGrade(); desenharDestaque();
+  agendarConferencia();
+});
+
+/* true = pode seguir. Confere na hora se a resposta não estiver fresca. */
+async function estoqueLiberado(botao){
+  if(estoqueChave === chaveCarrinho()){
+    if(!estoqueFaltas.length) return true;
+    mostrarFaltas();
+    $("#estoque-aviso").scrollIntoView({ block: "nearest" });
+    return false;
+  }
+  const rotulo = botao.innerHTML;
+  botao.disabled = true;
+  botao.textContent = "Conferindo o estoque…";
+  const faltas = await conferirEstoque();
+  botao.innerHTML = rotulo;
+  botao.disabled = !itensDoCarrinho().length;
+  if(faltas && faltas.length){ $("#estoque-aviso").scrollIntoView({ block: "nearest" }); return false; }
+  return true;
+}
+
 function desenharCarrinho(){
   const ids = Object.keys(carrinho).filter(comprar);
   const total = totalPedido(ids);
@@ -297,19 +397,36 @@ function desenharCarrinho(){
   $("#itens").innerHTML = ids.length ? ids.map(id => {
     const v = VINHOS.find(x => x.id===id);
     const q = carrinho[id];
-    return `<div class="item"><img src="${esc(variante(fotoDe(v), "mini"))}" alt="" loading="lazy"><div><strong>${esc(v.nome)}</strong><small>${v.preco ? brl(v.preco)+" a garrafa" : "Preço sob consulta"}</small></div>
-      <div class="controle"><div class="qtd"><button data-id="${esc(id)}" data-d="-1" aria-label="Tirar uma garrafa de ${esc(v.nome)}">−</button><span>${q}</span><button data-id="${esc(id)}" data-d="1" aria-label="Adicionar uma garrafa de ${esc(v.nome)}">+</button></div>${q > 1 && v.preco ? `<span class="soma">${brl(v.preco * q)}</span>` : ""}</div></div>`;
-  }).join("") : `<div class="carrinho-vazio"><strong>Seu carrinho está vazio</strong>Escolha um vinho na vitrine para começar.<button type="button" id="ir-vitrine">Ver os vinhos</button></div>`;
+    return `<div class="item" data-item="${esc(id)}">
+      <img src="${esc(variante(fotoDe(v), "mini"))}" alt="" loading="lazy">
+      <div class="nome">
+        <span class="vinicola">${esc(v.vinicola)}</span>
+        <strong>${esc(v.nome)}</strong>
+        <small>${v.preco ? brl(v.preco)+" a garrafa" : "Preço sob consulta"}</small>
+        <button class="remover" type="button" data-remover="${esc(id)}" aria-label="Tirar ${esc(v.nome)} do pedido">${ICONE_LIXEIRA}Remover</button>
+      </div>
+      <div class="controle">
+        <div class="qtd"><button data-id="${esc(id)}" data-d="-1" aria-label="Tirar uma garrafa de ${esc(v.nome)}">−</button><span>${q}</span><button data-id="${esc(id)}" data-d="1" aria-label="Adicionar uma garrafa de ${esc(v.nome)}">+</button></div>
+        ${v.preco ? `<span class="soma">${brl(v.preco * q)}</span>` : ""}
+      </div>
+    </div>`;
+  }).join("") : `<div class="carrinho-vazio"><span class="simbolo">${ICONE_CARRINHO}</span><strong>Seu carrinho está vazio</strong>Escolha um vinho na vitrine para começar o pedido.<button type="button" id="ir-vitrine">Ver os vinhos</button></div>`;
+  mostrarFaltas();
 }
 $("#itens").addEventListener("click", e => {
   const b = e.target.closest("button[data-d]");
   if(b){ mudar(b.dataset.id, +b.dataset.d); return; }
-  if(e.target.closest("#ir-vitrine")){ fechar(); $("#vinhos").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  const r = e.target.closest("button[data-remover]");
+  if(r){ mudar(r.dataset.remover, -(carrinho[r.dataset.remover] || 0)); return; }
+  if(e.target.closest("#ir-vitrine")) verVitrine();
 });
+/* volta para a vitrine sem perder o que já está no carrinho */
+function verVitrine(){ fechar(); $("#vinhos").scrollIntoView({ behavior: "smooth", block: "start" }); }
+$("#continuar").addEventListener("click", verVitrine);
 
 /* painel aberto: a página atrás não rola nem recebe Tab (o fundo fica de fora para
    continuar fechando no clique) */
-function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").removeAttribute("aria-hidden"); $("#carrinho").removeAttribute("inert"); document.documentElement.classList.add("travado"); travarFora("carrinho", "fundo"); $("#fechar-carrinho").focus(); }
+function abrir(){ $("#carrinho").classList.add("aberto"); $("#fundo").classList.add("aberto"); $("#carrinho").removeAttribute("aria-hidden"); $("#carrinho").removeAttribute("inert"); document.documentElement.classList.add("travado"); travarFora("carrinho", "fundo"); $("#fechar-carrinho").focus(); if(estoqueChave !== chaveCarrinho()) conferirEstoque(); }
 function fechar(){ $("#carrinho").classList.remove("aberto"); $("#fundo").classList.remove("aberto"); $("#carrinho").setAttribute("aria-hidden","true"); $("#carrinho").setAttribute("inert",""); document.documentElement.classList.remove("travado"); soltarFora("carrinho", "fundo"); $("#abrir-carrinho").focus(); }
 $("#abrir-carrinho").addEventListener("click", abrir);
 $("#fechar-carrinho").addEventListener("click", fechar);
@@ -345,10 +462,9 @@ function contato(){
   if(digitos.length < 10 || digitos.length > 13){ avisoForm("Informe seu WhatsApp com DDD para combinar a entrega.", $("#telefone")); return null; }
   return { nome, telefone };
 }
-$("#enviar").addEventListener("click", () => {
+function mensagemPedido(ids){
   const nome = $("#nome").value.trim();
   guardar("malbe-nome", nome);
-  const ids = Object.keys(carrinho).filter(comprar);
   const linhas = ids.map(id => {
     const v = VINHOS.find(x=>x.id===id), q = carrinho[id];
     return `▫️ ${q}x ${v.nome}${v.preco ? `\n      ${brl(v.preco)} cada · subtotal ${brl(v.preco*q)}` : `\n      preço sob consulta`}`;
@@ -357,7 +473,7 @@ $("#enviar").addEventListener("click", () => {
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
   /* a conversão real do site: o pedido montado que abre a conversa */
   registrarAcesso("pedido_whatsapp", { garrafas });
-  const msg = [
+  return [
     `🍷 *Novo pedido · Malbê Vinhos*`,
     ``,
     `Olá, Malbê! 👋${nome ? ` Sou *${nome}*.` : ""}`,
@@ -367,11 +483,28 @@ $("#enviar").addEventListener("click", () => {
     ...linhas,
     ``,
     `📦 ${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}`,
-    total === null ? `💰 *Total:* a confirmar (há item sob consulta)` : `💰 *Total: ${brl(total)}*`,
+    /* o frete escolhido e o endereço vão junto: a conversa já começa resolvida */
+    ...(freteEscolhido ? [`🚚 ${freteEscolhido.servico} · ${brl(freteEscolhido.valor)}`] : []),
+    ...(freteEscolhido && enderecoDigitado() ? [`📍 ${enderecoDigitado()}`] : []),
+    total === null ? `💰 *Total:* a confirmar (há item sob consulta)`
+      : freteEscolhido ? `💰 *Total: ${brl(total + freteEscolhido.valor)}* (vinhos ${brl(total)} + frete ${brl(freteEscolhido.valor)})`
+      : `💰 *Total: ${brl(total)}*`,
     ``,
-    `✅ Podem confirmar o estoque, a forma de pagamento e a entrega?`,
+    `✅ Podem confirmar a forma de pagamento e a entrega?`,
   ].join("\n");
-  window.open(waLink(msg), "_blank", "noopener");
+}
+
+$("#enviar").addEventListener("click", async () => {
+  const ids = itensDoCarrinho();
+  if(!ids.length) return;
+  /* conferência já pronta: o clique ainda vale para abrir aba nova. Depois de
+     um await o bloqueador de pop-up barra, então aí a conversa abre na mesma
+     aba — o carrinho fica guardado e a pessoa volta com ele montado. */
+  const fresco = estoqueChave === chaveCarrinho();
+  if(!await estoqueLiberado($("#enviar"))) return;
+  const msg = mensagemPedido(itensDoCarrinho());
+  if(fresco) window.open(waLink(msg), "_blank", "noopener");
+  else location.href = waLink(msg);
 });
 
 /* pagamento online: a função na Vercel cria o link na InfinitePay com os preços do servidor */
@@ -384,6 +517,7 @@ if(LOJA.pagamento){
     if(!ids.length) return;
     const c = contato();
     if(!c) return;
+    if(!await estoqueLiberado(botao)) return;
     const corpo = { itens: Object.fromEntries(ids.map(id => [id, carrinho[id]])), nome: c.nome, telefone: c.telefone, sessao: sessaoDoSite() };
     if(freteEscolhido){
       const endereco = enderecoEntrega();
@@ -467,6 +601,13 @@ function limparFrete(){
   const be = $("#endereco");
   if(be) be.hidden = true;
 }
+/* endereço do jeito que está nos campos, em uma linha; vazio se não tem rua */
+function enderecoDigitado(){
+  const v = id => ($("#"+id) ? $("#"+id).value.trim() : "");
+  if(!v("rua")) return "";
+  return [[v("rua"), v("numero")].filter(Boolean).join(", "), v("complemento"), v("bairro"), v("cidade")].filter(Boolean).join(" · ");
+}
+
 /* endereço de entrega obrigatório quando há frete; devolve null se faltar algo */
 function enderecoEntrega(){
   const pegar = id => $("#"+id).value.trim();
