@@ -6,7 +6,8 @@
 const crypto = require("node:crypto");
 const { aplicarCors } = require("./_lib.js");
 
-const TIPOS = new Set(["pageview", "carrinho"]);
+const TIPOS = new Set(["pageview", "carrinho", "pedido_whatsapp", "busca"]);
+const LIMITE_TERMO = 60;
 const LIMITE_CORPO = 1024;
 const LIMITE_HORA = 60;
 
@@ -23,9 +24,16 @@ const ORIGENS = [
   [/whatsapp|wa\.me/i, "whatsapp"],
   [/facebook|fb\.me/i, "instagram"],
 ];
-function classificarOrigem(referrer) {
+/* Navegador dentro de app não manda referrer: quem chega pelo link da bio do
+   Instagram cairia em "direto" com `navegador: "Instagram"` gravado ao lado.
+   Sem referrer, o próprio app responde de onde a visita veio. */
+const ORIGEM_DO_APP = {
+  Instagram: "instagram", Facebook: "instagram",
+  TikTok: "tiktok", Pinterest: "pinterest",
+};
+function classificarOrigem(referrer, navegador) {
   const r = String(referrer || "").trim();
-  if (!r) return "direto";
+  if (!r) return ORIGEM_DO_APP[navegador] || "direto";
   for (const [padrao, nome] of ORIGENS) if (padrao.test(r)) return nome;
   return "outro";
 }
@@ -55,9 +63,25 @@ function resumirUserAgent(ua) {
   return { dispositivo, navegador: null };
 }
 
+/* O campo de busca é texto livre: de vez em quando alguém digita ali o que
+   ia mandar no WhatsApp. Termo com cara de telefone, e-mail ou CPF não é
+   gravado — a tabela precisa seguir anônima. */
+const PESSOAL = /@|\d{3}\.?\d{3}\.?\d{3}-?\d{2}|(?:\D*\d){8,}/;
+function limparTermo(valor) {
+  const termo = String(valor == null ? "" : valor).replace(/\s+/g, " ").trim().slice(0, LIMITE_TERMO);
+  if (termo.length < 2 || PESSOAL.test(termo)) return null;
+  return termo;
+}
+
 /* dia em Brasília, para o hash girar junto com o "hoje" das telas */
 function diaBrasil(agora) {
   return agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+}
+
+/* garrafas do pedido montado: inteiro de 1 a 999, como o carrinho do site */
+function garrafasDe(valor) {
+  const n = Math.trunc(Number(valor));
+  return Number.isFinite(n) && n >= 1 && n <= 999 ? n : null;
 }
 
 function decodificar(valor) {
@@ -99,8 +123,10 @@ function montarLinha(req, env, agora = new Date()) {
     visitante,
     tipo: corpo.tipo,
     vinho_id: corpo.tipo === "carrinho" ? String(corpo.vinho_id || "") || null : null,
+    termo: corpo.tipo === "busca" ? limparTermo(corpo.termo) : null,
+    garrafas: corpo.tipo === "pedido_whatsapp" ? garrafasDe(corpo.garrafas) : null,
     referrer: String(corpo.referrer || "").slice(0, 300) || null,
-    origem: classificarOrigem(corpo.referrer),
+    origem: classificarOrigem(corpo.referrer, navegador),
     dispositivo,
     navegador,
     cidade: decodificar(h["x-vercel-ip-city"]),
@@ -137,6 +163,8 @@ async function handler(req, res, env = process.env) {
 
   const agora = new Date();
   const linha = montarLinha(req, env, agora);
+  /* Busca sem termo aproveitável não vira linha: só inflaria a tabela. */
+  if (linha.tipo === "busca" && !linha.termo) return res.status(204).end();
   if (estourouLimite(linha.visitante, agora)) return res.status(204).end();
 
   try {
@@ -157,4 +185,4 @@ async function handler(req, res, env = process.env) {
 
 module.exports = handler;
 module.exports.default = handler;
-Object.assign(module.exports, { classificarOrigem, resumirUserAgent, ehBot, montarLinha, handler });
+Object.assign(module.exports, { classificarOrigem, resumirUserAgent, ehBot, montarLinha, limparTermo, garrafasDe, handler });

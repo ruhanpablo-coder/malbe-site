@@ -219,3 +219,24 @@ test('com Bearer válido a RPC recebe p_auth_user; sem Bearer, a chave não vai'
   const rpc2 = chamadas.find(c => c.url.includes('/rpc/criar_pedido_site'));
   assert.ok(!('p_auth_user' in rpc2.corpo), 'fluxo anônimo não pode mandar p_auth_user');
 });
+
+// Sessão do site: liga a visita ao pedido pago no painel de acessos. Medição
+// nunca pode derrubar uma compra, então valor inválido vira null.
+test('sessão UUID vai para a RPC; valor inválido vira null', async t => {
+  const sessao = '8c2f6d1e-0a4b-4f3c-9d55-7b1e2a6c4f90';
+  const comSessao = fetchFalso(t);
+  await handler({ ...REQ, body: { ...REQ.body, sessao } }, resFalsa());
+  assert.equal(comSessao.find(c => c.url.includes('/rpc/criar_pedido_site')).corpo.p_sessao, sessao);
+
+  t.mock.restoreAll();
+  const invalida = fetchFalso(t);
+  const res = resFalsa();
+  await handler({ ...REQ, body: { ...REQ.body, sessao: 'malbe; drop table' } }, res);
+  assert.equal(res.codigo, 200, 'sessão inválida não pode derrubar o checkout');
+  assert.equal(invalida.find(c => c.url.includes('/rpc/criar_pedido_site')).corpo.p_sessao, null);
+
+  t.mock.restoreAll();
+  const sem = fetchFalso(t);
+  await handler(REQ, resFalsa());
+  assert.equal(sem.find(c => c.url.includes('/rpc/criar_pedido_site')).corpo.p_sessao, null);
+});

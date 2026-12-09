@@ -32,13 +32,20 @@ const ler = (k,padrao) => { try{ const v = localStorage.getItem(k); return v ? J
 /* ===== Acessos anônimos: beacon para o painel do gestão. Sem cookie e sem
    localStorage; a sessão morre com a aba. Falha aqui nunca quebra o site. */
 const ACESSO_URL = "https://malbe-site.vercel.app/api/acesso";
+/* A sessão também vai no checkout, para o gestão saber qual visita virou
+   pedido pago. Mesmo UUID da coleta: morre junto com a aba. */
+let sessaoAtual = "";
+function sessaoDoSite(){
+  if(sessaoAtual) return sessaoAtual;
+  try{
+    sessaoAtual = sessionStorage.getItem("malbe-sessao") || "";
+    if(!sessaoAtual){ sessaoAtual = crypto.randomUUID(); sessionStorage.setItem("malbe-sessao", sessaoAtual); }
+  }catch(e){ sessaoAtual = crypto.randomUUID(); }
+  return sessaoAtual;
+}
 function registrarAcesso(tipo, extra){
   try{
-    let sessao;
-    try{
-      sessao = sessionStorage.getItem("malbe-sessao");
-      if(!sessao){ sessao = crypto.randomUUID(); sessionStorage.setItem("malbe-sessao", sessao); }
-    }catch(e){ sessao = crypto.randomUUID(); }
+    const sessao = sessaoDoSite();
     const json = JSON.stringify({ tipo, sessao, referrer: document.referrer || "", ...extra });
     /* text/plain é tipo safelisted: sem preflight de CORS; a API parseia a string */
     if(!(navigator.sendBeacon && navigator.sendBeacon(ACESSO_URL, new Blob([json], {type:"text/plain"}))))
@@ -200,11 +207,27 @@ function desenharGrade(){
 }
 /* a vitrine só rola para a busca quando ela começa, não a cada tecla */
 let buscavaAntes = false;
+/* O termo só é registrado depois que a pessoa para de digitar: a cada tecla
+   mandaria "m", "ma", "mal"… e estouraria o limite de eventos por hora. O
+   mesmo termo não repete na sessão. */
+const TEMPO_BUSCA = 1200;
+let relogioBusca = 0;
+const termosEnviados = new Set();
+function registrarBusca(){
+  const termo = $("#busca").value.replace(/\s+/g, " ").trim().slice(0, 60);
+  if(termo.length < 2) return;
+  const chave = termo.toLowerCase();
+  if(termosEnviados.has(chave)) return;
+  termosEnviados.add(chave);
+  registrarAcesso("busca", { termo });
+}
 $("#busca").addEventListener("input", () => {
   desenharGrade();
   const buscando = !!$("#busca").value;
   if(buscando && !buscavaAntes) $("#vinhos").scrollIntoView({block:"start"});
   buscavaAntes = buscando;
+  clearTimeout(relogioBusca);
+  relogioBusca = setTimeout(registrarBusca, TEMPO_BUSCA);
 });
 $("#limpar-filtro").addEventListener("click", () => {
   filtro = "todos";
@@ -250,6 +273,8 @@ function desenharCarrinho(){
   const ids = Object.keys(carrinho).filter(comprar);
   const total = totalPedido(ids);
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
+  /* a conversão real do site: o pedido montado que abre a conversa */
+  registrarAcesso("pedido_whatsapp", { garrafas });
   $("#contador").textContent = garrafas;
   $("#abrir-carrinho").setAttribute("aria-label", garrafas ? `Abrir carrinho, ${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}` : "Abrir carrinho, vazio");
   $("#resumo-itens").textContent = garrafas ? `${garrafas} ${garrafas === 1 ? "garrafa" : "garrafas"}` : "Carrinho vazio";
@@ -330,6 +355,8 @@ $("#enviar").addEventListener("click", () => {
   });
   const total = totalPedido(ids);
   const garrafas = ids.reduce((s,id) => s + carrinho[id], 0);
+  /* a conversão real do site: o pedido montado que abre a conversa */
+  registrarAcesso("pedido_whatsapp", { garrafas });
   const msg = [
     `🍷 *Novo pedido · Malbê Vinhos*`,
     ``,
@@ -357,7 +384,7 @@ if(LOJA.pagamento){
     if(!ids.length) return;
     const c = contato();
     if(!c) return;
-    const corpo = { itens: Object.fromEntries(ids.map(id => [id, carrinho[id]])), nome: c.nome, telefone: c.telefone };
+    const corpo = { itens: Object.fromEntries(ids.map(id => [id, carrinho[id]])), nome: c.nome, telefone: c.telefone, sessao: sessaoDoSite() };
     if(freteEscolhido){
       const endereco = enderecoEntrega();
       if(!endereco) return;

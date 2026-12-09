@@ -46,6 +46,12 @@ module.exports = async (req, res) => {
     }
   }
 
+  /* Sessão do site: só serve para o painel de acessos ligar visita e pedido
+     pago. Vale UUID; qualquer outra coisa vira null em vez de recusar o
+     pedido — ninguém perde compra por causa de medição. */
+  const UUID_SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const sessao = UUID_SESSAO.test(String(pedido.sessao || "")) ? pedido.sessao : null;
+
   const lista = [];
   for (const [slug, qtd] of Object.entries(itens)) {
     if (!Number.isInteger(qtd) || qtd < 1 || qtd > 999) return res.status(400).json({ erro: "Quantidade inválida." });
@@ -61,7 +67,7 @@ module.exports = async (req, res) => {
   const token = String((req.headers && req.headers.authorization) || "").replace(/^Bearer /, "");
   const usuario = token ? await usuarioDoToken(token, env) : null;
   const criado = await rpc("criar_pedido_site", {
-    p_order_nsu: order_nsu, p_cliente_nome: nome, p_itens: lista, p_cliente_telefone: telefone,
+    p_order_nsu: order_nsu, p_cliente_nome: nome, p_itens: lista, p_cliente_telefone: telefone, p_sessao: sessao,
     ...(usuario ? { p_auth_user: usuario.id } : {}),
   }, env);
   if (!criado.ok) {

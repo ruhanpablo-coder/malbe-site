@@ -238,3 +238,68 @@ test('navegador dentro de app é reconhecido, não vira robô nem tem o UA grava
     assert.equal(l.dispositivo, 'celular');
   }
 });
+
+// Origem por navegador: dentro do app do Instagram não vem referrer, e a
+// visita caía em "direto" mesmo com o app identificado ao lado.
+test('sem referrer, o navegador do app diz a origem', () => {
+  assert.equal(classificarOrigem('', 'Instagram'), 'instagram');
+  assert.equal(classificarOrigem('', 'Facebook'), 'instagram');
+  assert.equal(classificarOrigem('', 'TikTok'), 'tiktok');
+  assert.equal(classificarOrigem('', 'Pinterest'), 'pinterest');
+  assert.equal(classificarOrigem('', 'Chrome'), 'direto');
+  assert.equal(classificarOrigem('', null), 'direto');
+  // Referrer, quando existe, continua mandando.
+  assert.equal(classificarOrigem('https://www.google.com/', 'Instagram'), 'google');
+});
+
+const UA_INSTAGRAM = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 302.0.0.23.113';
+
+test('visita de dentro do Instagram grava origem instagram', () => {
+  const linha = montarLinha(reqFalso({ corpo: { tipo: 'pageview' }, headers: { 'user-agent': UA_INSTAGRAM } }), ENV);
+  assert.equal(linha.navegador, 'Instagram');
+  assert.equal(linha.origem, 'instagram');
+  assert.equal(linha.robo, false);
+});
+
+test('pedido_whatsapp grava as garrafas e recusa número fora da faixa', () => {
+  const linha = montarLinha(reqFalso({ corpo: { tipo: 'pedido_whatsapp', garrafas: 6 } }), ENV);
+  assert.equal(linha.tipo, 'pedido_whatsapp');
+  assert.equal(linha.garrafas, 6);
+  assert.equal(linha.termo, null);
+  for (const g of [0, -2, 1000, 'seis', null, 1.5e9]) {
+    assert.equal(montarLinha(reqFalso({ corpo: { tipo: 'pedido_whatsapp', garrafas: g } }), ENV).garrafas, null, `garrafas ${g}`);
+  }
+  assert.equal(montarLinha(reqFalso({ corpo: { tipo: 'pedido_whatsapp', garrafas: 3.7 } }), ENV).garrafas, 3);
+});
+
+test('busca grava o termo limpo e corta em 60 caracteres', () => {
+  const linha = montarLinha(reqFalso({ corpo: { tipo: 'busca', termo: '  Malbec   argentino \n' } }), ENV);
+  assert.equal(linha.termo, 'Malbec argentino');
+  assert.equal(linha.garrafas, null);
+  const longo = montarLinha(reqFalso({ corpo: { tipo: 'busca', termo: 'a'.repeat(100) } }), ENV);
+  assert.equal(longo.termo.length, 60);
+});
+
+// O campo de busca é texto livre: de vez em quando entra ali o que a pessoa
+// ia mandar no WhatsApp. Isso não pode virar linha na tabela anônima.
+test('termo com telefone, e-mail ou CPF não é gravado', () => {
+  for (const termo of ['18998154368', '(18) 99815-4368', 'alguem@exemplo.com', '123.456.789-00', 'x']) {
+    assert.equal(montarLinha(reqFalso({ corpo: { tipo: 'busca', termo } }), ENV).termo, null, termo);
+  }
+});
+
+test('busca sem termo aproveitável responde 204 sem gravar', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'busca', termo: 'a' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(chamadas.length, 0);
+});
+
+test('busca válida grava e responde 204', async t => {
+  const chamadas = fetchFalso(t);
+  const res = resFalso();
+  await handler(reqFalso({ corpo: { tipo: 'busca', termo: 'espumante' } }), res, ENV);
+  assert.equal(res.codigo, 204);
+  assert.equal(JSON.parse(chamadas[0].opcoes.body).termo, 'espumante');
+});
