@@ -7,6 +7,14 @@
 
 const { rpc, logIntegracao } = require("./_lib.js");
 
+/* Número vindo do payment_check. Texto numérico conta ("1226"), nulo, vazio,
+   booleano, lista e lixo não: Number("") é 0 e viraria 0 parcelas. */
+const numero = (v) => {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean" || Array.isArray(v)) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
   const env = process.env;
@@ -69,6 +77,12 @@ module.exports = async (req, res) => {
       p_receipt_url: payload.receipt_url || null,
       // Valor verificado pelo payment_check; o payload do webhook é forjável.
       p_paid_amount: Number.isFinite(dadosCheck.amount) ? dadosCheck.amount : null,
+      /* Forma, parcelas e valor pago, para a RPC calcular a taxa da maquininha.
+         Todos opcionais: o que não vier confiável vai nulo e a RPC grava taxa
+         zero com registro, em vez de recusar a confirmação. */
+      p_capture_method: typeof dadosCheck.capture_method === "string" ? dadosCheck.capture_method : null,
+      p_installments: Number.isInteger(numero(dadosCheck.installments)) ? numero(dadosCheck.installments) : null,
+      p_valor_pago: numero(dadosCheck.paid_amount),
     }, env);
     if (!confirmacao.ok) {
       /* 400 é a RPC recusando de vez (pedido estornado, cancelado, pago com
