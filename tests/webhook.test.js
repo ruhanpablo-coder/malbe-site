@@ -25,12 +25,12 @@ const PAYLOAD = {
   capture_method: 'pix', transaction_nsu: 'TX1', order_nsu: 'malbe-1', receipt_url: 'https://r/1',
 };
 
-function fetchFalso(t, { paid = true, confirmacao, falhaSupabase } = {}) {
+function fetchFalso(t, { paid = true, confirmacao, falhaSupabase, check } = {}) {
   const chamadas = [];
   t.mock.method(globalThis, 'fetch', async (url, opcoes = {}) => {
     const u = String(url);
     chamadas.push({ url: u, corpo: opcoes.body ? JSON.parse(opcoes.body) : null, headers: opcoes.headers || {} });
-    if (u.includes('payment_check')) return { ok: true, status: 200, json: async () => ({ success: true, paid, amount: 1000, paid_amount: 1000 }) };
+    if (u.includes('payment_check')) return { ok: true, status: 200, json: async () => ({ success: true, paid, amount: 1000, paid_amount: 1000, installments: 1, capture_method: 'pix', ...check }) };
     if (u.includes('/rpc/confirmar_pedido_site')) {
       if (falhaSupabase) return { ok: false, status: 500, json: async () => ({ message: 'banco fora' }) };
       return { ok: true, status: 200, json: async () => (confirmacao || { venda_id: 'V9', esgotou: false, repetido: false }) };
@@ -173,4 +173,46 @@ test('falha da Supabase na confirmação → 500 (InfinitePay reenvia)', async t
   const res = resFalsa();
   await handler(req(PAYLOAD), res);
   assert.equal(res.codigo, 500);
+});
+
+test('a confirmação repassa a forma, as parcelas e o valor pago do payment_check', async t => {
+  const chamadas = fetchFalso(t, { check: { capture_method: 'credit_card', installments: 2, paid_amount: 1226 } });
+  const res = resFalsa();
+  await handler(req(PAYLOAD), res);
+  assert.equal(res.codigo, 200);
+  const conf = chamadas.find(c => c.url.includes('confirmar_pedido_site'));
+  assert.equal(conf.corpo.p_capture_method, 'credit_card');
+  assert.equal(conf.corpo.p_installments, 2);
+  assert.equal(conf.corpo.p_valor_pago, 1226);
+  // p_paid_amount não muda de sentido: continua sendo o valor da venda verificado.
+  assert.equal(conf.corpo.p_paid_amount, 1000);
+});
+
+test('payment_check sem forma, parcelas ou valor pago manda os três nulos e confirma de todo jeito', async t => {
+  const chamadas = fetchFalso(t, { check: { capture_method: undefined, installments: undefined, paid_amount: undefined } });
+  const res = resFalsa();
+  await handler(req(PAYLOAD), res);
+  assert.equal(res.codigo, 200);
+  const conf = chamadas.find(c => c.url.includes('confirmar_pedido_site'));
+  assert.equal(conf.corpo.p_capture_method, null);
+  assert.equal(conf.corpo.p_installments, null);
+  assert.equal(conf.corpo.p_valor_pago, null);
+  assert.equal(conf.corpo.p_paid_amount, 1000);
+});
+
+test('parcelas e valor pago não numéricos viram nulo em vez de ir como texto', async t => {
+  const chamadas = fetchFalso(t, { check: { capture_method: 'credit_card', installments: '2', paid_amount: 'abc' } });
+  const res = resFalsa();
+  await handler(req(PAYLOAD), res);
+  const conf = chamadas.find(c => c.url.includes('confirmar_pedido_site'));
+  assert.equal(conf.corpo.p_installments, 2);
+  assert.equal(conf.corpo.p_valor_pago, null);
+});
+
+test('installments nulo vai nulo, não zero (Number(null) é 0)', async t => {
+  const chamadas = fetchFalso(t, { check: { capture_method: 'credit_card', installments: null } });
+  const res = resFalsa();
+  await handler(req(PAYLOAD), res);
+  const conf = chamadas.find(c => c.url.includes('confirmar_pedido_site'));
+  assert.equal(conf.corpo.p_installments, null);
 });

@@ -69,6 +69,12 @@ module.exports = async (req, res) => {
       p_receipt_url: payload.receipt_url || null,
       // Valor verificado pelo payment_check; o payload do webhook é forjável.
       p_paid_amount: Number.isFinite(dadosCheck.amount) ? dadosCheck.amount : null,
+      /* Forma, parcelas e valor pago, para a RPC calcular a taxa da maquininha.
+         Todos opcionais: o que não vier confiável vai nulo e a RPC grava taxa
+         zero com registro, em vez de recusar a confirmação. */
+      p_capture_method: typeof dadosCheck.capture_method === "string" ? dadosCheck.capture_method : null,
+      p_installments: dadosCheck.installments != null && Number.isInteger(Number(dadosCheck.installments)) ? Number(dadosCheck.installments) : null,
+      p_valor_pago: Number.isFinite(dadosCheck.paid_amount) ? dadosCheck.paid_amount : null,
     }, env);
     if (!confirmacao.ok) {
       /* 400 é a RPC recusando de vez (pedido estornado, cancelado, pago com
