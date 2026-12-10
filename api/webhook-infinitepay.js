@@ -7,6 +7,14 @@
 
 const { rpc, logIntegracao } = require("./_lib.js");
 
+/* Número vindo do payment_check. Texto numérico conta ("1226"), nulo, vazio,
+   booleano, lista e lixo não: Number("") é 0 e viraria 0 parcelas. */
+const numero = (v) => {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean" || Array.isArray(v)) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
   const env = process.env;
@@ -73,8 +81,8 @@ module.exports = async (req, res) => {
          Todos opcionais: o que não vier confiável vai nulo e a RPC grava taxa
          zero com registro, em vez de recusar a confirmação. */
       p_capture_method: typeof dadosCheck.capture_method === "string" ? dadosCheck.capture_method : null,
-      p_installments: dadosCheck.installments != null && Number.isInteger(Number(dadosCheck.installments)) ? Number(dadosCheck.installments) : null,
-      p_valor_pago: Number.isFinite(dadosCheck.paid_amount) ? dadosCheck.paid_amount : null,
+      p_installments: Number.isInteger(numero(dadosCheck.installments)) ? numero(dadosCheck.installments) : null,
+      p_valor_pago: numero(dadosCheck.paid_amount),
     }, env);
     if (!confirmacao.ok) {
       /* 400 é a RPC recusando de vez (pedido estornado, cancelado, pago com

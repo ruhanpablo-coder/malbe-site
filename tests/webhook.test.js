@@ -216,3 +216,16 @@ test('installments nulo vai nulo, não zero (Number(null) é 0)', async t => {
   const conf = chamadas.find(c => c.url.includes('confirmar_pedido_site'));
   assert.equal(conf.corpo.p_installments, null);
 });
+
+// O valor pago é o campo que define a taxa: aceitar número em texto, como installments.
+test('valor pago em texto numérico vira número; vazio e lixo viram nulo', async t => {
+  const chamadas = fetchFalso(t, { check: { capture_method: 'credit_card', installments: 2, paid_amount: '1226' } });
+  await handler(req(PAYLOAD), resFalsa());
+  assert.equal(chamadas.find(c => c.url.includes('confirmar_pedido_site')).corpo.p_valor_pago, 1226);
+
+  const c2 = fetchFalso(t, { check: { capture_method: 'credit_card', installments: '', paid_amount: '' } });
+  await handler(req(PAYLOAD), resFalsa());
+  const conf2 = c2.find(c => c.url.includes('confirmar_pedido_site'));
+  assert.equal(conf2.p_valor_pago ?? conf2.corpo.p_valor_pago, null);
+  assert.equal(conf2.corpo.p_installments, null, 'installments vazio não pode virar 0');
+});
